@@ -1,0 +1,4 @@
+*.vsix
+server/*.map
+test/**
+.vscode-test/**

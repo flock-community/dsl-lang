@@ -1,0 +1,79 @@
+{
+  "name": "byterails",
+  "displayName": "Byterails",
+  "description": "Semantic highlighting, diagnostics, an outline and folding for byterails.kts architecture rules",
+  "version": "0.1.0",
+  "publisher": "flock-community",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/flock-community/dsl"
+  },
+  "engines": {
+    "vscode": "^1.91.0"
+  },
+  "categories": [
+    "Programming Languages",
+    "Linters"
+  ],
+  "main": "./extension.js",
+  "contributes": {
+    "languages": [
+      {
+        "id": "byterails",
+        "aliases": [
+          "Byterails"
+        ],
+        "filenames": [
+          "byterails.kts"
+        ],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "byterails",
+        "scopeName": "source.byterails",
+        "path": "./syntaxes/byterails.tmLanguage.json"
+      }
+    ],
+    "configuration": {
+      "title": "Byterails",
+      "properties": {
+        "byterails.server.command": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "markdownDescription": "The command that starts the language server, instead of the Node.js build that comes with the extension. For example `[\"java\", \"-jar\", \"/path/to/byterails-lsp.jar\"]`, or the native build: `[\"/path/to/byterails-lsp\"]`."
+        },
+        "byterails.trace.server": {
+          "type": "string",
+          "enum": [
+            "off",
+            "messages",
+            "verbose"
+          ],
+          "default": "off",
+          "description": "Shows the messages between VS Code and the language server in the Byterails output channel."
+        }
+      }
+    },
+    "configurationDefaults": {
+      "[byterails]": {
+        "editor.semanticHighlighting.enabled": true
+      }
+    }
+  },
+  "scripts": {
+    "test": "node test/run.js",
+    "package": "vsce package --skip-license"
+  },
+  "dependencies": {
+    "vscode-languageclient": "^12.0.0"
+  },
+  "devDependencies": {
+    "@vscode/test-electron": "^3.1.0",
+    "@vscode/vsce": "^3.6.0"
+  }
+}

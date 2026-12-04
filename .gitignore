@@ -1,0 +1,16 @@
+# Gradle and Kotlin
+.gradle/
+.kotlin/
+build/
+local.properties
+
+# IDEs
+.idea/
+*.iml
+.vscode/
+
+# VS Code extension: dependencies, the server copied in by ./gradlew :server:vscodeServer, test downloads, packages
+editors/vscode/node_modules/
+editors/vscode/server/
+editors/vscode/.vscode-test/
+*.vsix
