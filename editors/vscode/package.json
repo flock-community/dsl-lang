@@ -1,9 +1,9 @@
 {
-  "name": "byterails",
-  "displayName": "Byterails",
+  "name": "dsl",
+  "displayName": "DSL",
   "description": "Semantic highlighting, diagnostics, an outline and folding for byterails.kts architecture rules",
   "version": "0.0.0",
-  "publisher": "Wirespec",
+  "publisher": "dsl-lang",
   "repository": {
     "type": "git",
     "url": "https://github.com/flock-community/dsl"
@@ -66,7 +66,7 @@
     }
   },
   "scripts": {
-    "build": "vsce package -o byterails.vsix --no-dependencies --skip-license",
+    "build": "vsce package -o dsl.vsix --no-dependencies --skip-license",
     "esbuild": "esbuild src/extension.js --bundle --outfile=build/extension.js --external:vscode --format=cjs --platform=node",
     "check:server": "node -e \"if (!require('fs').existsSync('server/byterails-lsp.js')) { console.error('server/byterails-lsp.js is missing: run ./gradlew :server:vscodeServer first'); process.exit(1) }\"",
     "pretest": "npm run esbuild",
