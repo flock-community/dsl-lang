@@ -1,0 +1,205 @@
+name: Build
+
+# The same setup as wirespec: every push and pull request is built and tested, and a GitHub release with a tag
+# v{major}.{minor}.{patch} publishes the VS Code extension. A release of main publishes that version; a release of
+# another branch gets an RC version, which is not published to the Marketplace.
+
+on:
+  push:
+    branches: [ "main" ]
+  pull_request:
+  release:
+    types: [ "created" ]
+
+concurrency:
+  group: ${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'release' }}
+
+jobs:
+
+  build:
+
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up JDK
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Cache Kotlin/Native toolchain
+        uses: ./.github/actions/konan-cache
+      - name: Build and test on the JVM, Node.js and Linux native
+        run: ./gradlew build
+      - name: Smoke test the JVM, Node.js and Linux builds of the server
+        run: |
+          node tools/lsp-smoke-test.mjs -- java -jar server/build/libs/byterails-lsp.jar
+          node tools/lsp-smoke-test.mjs -- node editors/vscode/server/byterails-lsp.js
+          node tools/lsp-smoke-test.mjs -- server/build/bin/linuxX64/releaseExecutable/byterails-lsp.kexe
+
+  macos-native-test:
+
+    runs-on: macos-latest
+
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up JDK
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Cache Kotlin/Native toolchain
+        uses: ./.github/actions/konan-cache
+      - name: Run macOS native tests
+        run: ./gradlew macosArm64Test :server:linkReleaseExecutableMacosArm64
+      - name: Smoke test the macOS build of the server
+        run: node tools/lsp-smoke-test.mjs -- server/build/bin/macosArm64/releaseExecutable/byterails-lsp.kexe
+
+  windows-native-test:
+
+    runs-on: windows-latest
+
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up JDK
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Cache Kotlin/Native toolchain
+        uses: ./.github/actions/konan-cache
+      - name: Run Windows native tests
+        shell: bash
+        run: ./gradlew mingwX64Test :server:linkReleaseExecutableMingwX64
+      - name: Smoke test the Windows build of the server
+        shell: bash
+        run: node tools/lsp-smoke-test.mjs -- server/build/bin/mingwX64/releaseExecutable/byterails-lsp.exe
+
+  vscode:
+
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up JDK
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build the language server for VS Code
+        run: ./gradlew :server:vscodeServer
+      - name: Test and package the VS Code extension
+        working-directory: editors/vscode
+        run: |
+          npm ci
+          xvfb-run -a npm test
+          npm run build
+      - name: Archive the VS Code extension
+        uses: actions/upload-artifact@v4
+        with:
+          name: byterails-vscode
+          path: editors/vscode/byterails.vsix
+
+  success:
+
+    runs-on: ubuntu-latest
+
+    if: always()
+
+    needs:
+      - build
+      - macos-native-test
+      - windows-native-test
+      - vscode
+
+    steps:
+      - name: Check CI status
+        run: |
+          if [[ "${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}" == "true" ]]; then
+            echo "CI failed"
+            exit 1
+          fi
+          echo "CI passed"
+
+  version:
+
+    runs-on: ubuntu-latest
+
+    if: github.event_name == 'release'
+
+    needs:
+      - success
+
+    # A release of another branch than main pushes a tag for its RC version
+    permissions:
+      contents: write
+
+    outputs:
+      version: ${{steps.version.outputs.version}}
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: version
+        name: Generate version
+        uses: ./.github/actions/version
+        with:
+          version: ${{ github.event.release.tag_name }}
+          branch: ${{ github.event.release.target_commitish }}
+
+  release-vscode:
+
+    runs-on: ubuntu-latest
+
+    # The Marketplace takes major.minor.patch versions only
+    if: ${{ !contains(needs.version.outputs.version, '-RC.') }}
+
+    needs:
+      - version
+
+    env:
+      VERSION: ${{needs.version.outputs.version}}
+      VSCE_PAT: ${{ secrets.VSCODE_TOKEN }}
+
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up JDK
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build the language server for VS Code
+        run: ./gradlew :server:vscodeServer
+      - name: Publish the VS Code extension
+        working-directory: editors/vscode
+        run: |
+          npm ci
+          npm version "$VERSION" --no-git-tag-version
+          npm run vscode:publish

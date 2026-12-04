@@ -67,14 +67,16 @@ name `byterails.kts`.
 ```
 
 ```bash
-cd editors/vscode && npm install && npm run package
+cd editors/vscode && npm install && npm run build
 ```
 
 ```bash
-code --install-extension editors/vscode/byterails-0.1.0.vsix
+code --install-extension editors/vscode/byterails.vsix
 ```
 
-To try it without installing it, open `editors/vscode` in VS Code and press F5. To run another build of the server,
+`npm run build` bundles the extension with esbuild into `build/extension.js` and packages it with the server as
+`byterails.vsix`. To try it without installing it, run `npm run esbuild`, then open `editors/vscode` in VS Code and
+press F5. To run another build of the server,
 such as the jar or a native executable, set `byterails.server.command`, for example
 `["java", "-jar", "/path/to/byterails-lsp.jar"]`. `byterails.trace.server` shows the messages between VS Code and the
 server.
@@ -119,6 +121,23 @@ outline and a diagnostic through VS Code itself (on a machine without a display,
 ```bash
 cd editors/vscode && npm test
 ```
+
+## Releasing
+
+The pipeline in [`.github/workflows/build.yml`](.github/workflows/build.yml) is set up the same way as wirespec's.
+Every push to `main` and every pull request runs these jobs:
+
+- Build and test on Linux (JVM, Node.js and Linux native), macOS and Windows.
+- Run the smoke test against each build of the server.
+- Test the VS Code extension in VS Code, and keep the `.vsix` as an artifact.
+
+To publish the VS Code extension, create a GitHub release of `main` with a tag such as `v0.1.0`. Once the build passes,
+the `release-vscode` job publishes it to the Marketplace as `Wirespec.byterails`, with the version of the tag. It
+uses the `VSCODE_TOKEN` secret, the token of the Wirespec publisher, as wirespec does.
+
+A release of another branch gets an RC version, such as `0.1.0-RC.1`. The pipeline tags it but does not publish it,
+because the Marketplace takes no pre-release versions. The `package.json` of the extension keeps version `0.0.0`; the
+release sets the real one.
 
 ## The DSL
 

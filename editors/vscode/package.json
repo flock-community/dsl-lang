@@ -2,8 +2,8 @@
   "name": "byterails",
   "displayName": "Byterails",
   "description": "Semantic highlighting, diagnostics, an outline and folding for byterails.kts architecture rules",
-  "version": "0.1.0",
-  "publisher": "flock-community",
+  "version": "0.0.0",
+  "publisher": "Wirespec",
   "repository": {
     "type": "git",
     "url": "https://github.com/flock-community/dsl"
@@ -15,7 +15,7 @@
     "Programming Languages",
     "Linters"
   ],
-  "main": "./extension.js",
+  "main": "./build/extension.js",
   "contributes": {
     "languages": [
       {
@@ -66,14 +66,20 @@
     }
   },
   "scripts": {
+    "build": "vsce package -o byterails.vsix --no-dependencies --skip-license",
+    "esbuild": "esbuild src/extension.js --bundle --outfile=build/extension.js --external:vscode --format=cjs --platform=node",
+    "check:server": "node -e \"if (!require('fs').existsSync('server/byterails-lsp.js')) { console.error('server/byterails-lsp.js is missing: run ./gradlew :server:vscodeServer first'); process.exit(1) }\"",
+    "pretest": "npm run esbuild",
     "test": "node test/run.js",
-    "package": "vsce package --skip-license"
+    "vscode:prepublish": "npm run check:server && npm run esbuild",
+    "vscode:publish": "vsce publish --no-dependencies --skip-license"
   },
   "dependencies": {
     "vscode-languageclient": "^12.0.0"
   },
   "devDependencies": {
     "@vscode/test-electron": "^3.1.0",
-    "@vscode/vsce": "^3.6.0"
+    "@vscode/vsce": "^3.6.0",
+    "esbuild": "^0.28.0"
   }
 }

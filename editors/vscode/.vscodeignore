@@ -1,4 +1,7 @@
-*.vsix
-server/*.map
+# The extension is bundled into build/extension.js (npm run esbuild): leave out its sources and node_modules
+src/**
+node_modules/**
 test/**
 .vscode-test/**
+server/*.map
+*.vsix

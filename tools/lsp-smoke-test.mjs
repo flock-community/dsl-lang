@@ -10,7 +10,7 @@
 // With --html it also writes the script as HTML, colored by the semantic tokens of the server.
 import { spawn } from 'node:child_process'
 import { readFileSync, writeFileSync } from 'node:fs'
-import { pathToFileURL } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import { resolve } from 'node:path'
 
 const args = process.argv.slice(2)
@@ -23,7 +23,7 @@ const option = (name, fallback) => {
   const index = args.indexOf(name)
   return index >= 0 && index < separator ? args[index + 1] : fallback
 }
-const file = resolve(option('--file', new URL('../samples/byterails.kts', import.meta.url).pathname))
+const file = resolve(option('--file', fileURLToPath(new URL('../samples/byterails.kts', import.meta.url))))
 const html = option('--html')
 const [command, ...commandArgs] = args.slice(separator + 1)
 

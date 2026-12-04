@@ -12,5 +12,6 @@ local.properties
 # VS Code extension: dependencies, the server copied in by ./gradlew :server:vscodeServer, test downloads, packages
 editors/vscode/node_modules/
 editors/vscode/server/
+editors/vscode/build/
 editors/vscode/.vscode-test/
 *.vsix
