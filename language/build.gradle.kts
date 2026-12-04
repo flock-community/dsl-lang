@@ -1,6 +1,6 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
-// The byterails language itself: lexer, parser, highlighting and checks. Pure common Kotlin, no dependencies,
+// The DSL itself: lexer, parser, highlighting, checks, outline and folding. Pure common Kotlin, no dependencies,
 // so it can be used by the language server on every platform, and by anything else that wants to read the DSL.
 plugins {
     alias(libs.plugins.kotlin.multiplatform)
@@ -25,9 +25,9 @@ kotlin {
     }
 }
 
-// The tests read samples/byterails.kts as a Kotlin constant, as common code has no files to read on every platform
+// The tests read samples/example.dsl as a Kotlin constant, as common code has no files to read on every platform
 val generateSample = tasks.register("generateSample") {
-    val sample = rootProject.layout.projectDirectory.file("samples/byterails.kts")
+    val sample = rootProject.layout.projectDirectory.file("samples/example.dsl")
     val output = layout.buildDirectory.dir("generated/sample/kotlin")
     inputs.file(sample)
     outputs.dir(output)
@@ -35,11 +35,11 @@ val generateSample = tasks.register("generateSample") {
         val text = sample.asFile.readText()
             .replace("$", "\${'$'}")
             .replace("\"\"\"", "\"\"\${'\"'}")
-        val file = output.get().file("community/flock/byterails/language/Sample.kt").asFile
+        val file = output.get().file("community/flock/dsl/language/Sample.kt").asFile
         file.parentFile.mkdirs()
         file.writeText(
-            "package community.flock.byterails.language\n\n" +
-                "/** samples/byterails.kts */\n" +
+            "package community.flock.dsl.language\n\n" +
+                "/** samples/example.dsl */\n" +
                 "val sample: String = \"\"\"" + text + "\"\"\"\n",
         )
     }

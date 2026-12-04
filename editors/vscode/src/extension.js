@@ -1,5 +1,5 @@
-// Starts the byterails language server for byterails.kts files. The server is written in Kotlin Multiplatform; the
-// extension comes with its Node.js build, so it needs no Java. byterails.server.command runs another build instead.
+// Starts the DSL language server for .dsl files. The server is written in Kotlin Multiplatform; the extension comes
+// with its Node.js build, so it needs no Java. dsl.server.command runs another build instead.
 const path = require('node:path')
 const vscode = require('vscode')
 const { LanguageClient, TransportKind } = require('vscode-languageclient/node')
@@ -8,12 +8,12 @@ const { LanguageClient, TransportKind } = require('vscode-languageclient/node')
 let client
 
 function createClient(context) {
-  const command = vscode.workspace.getConfiguration('byterails').get('server.command', [])
+  const command = vscode.workspace.getConfiguration('dsl').get('server.command', [])
   const serverOptions = command.length > 0
     ? { command: command[0], args: command.slice(1), transport: TransportKind.stdio }
-    : { module: context.asAbsolutePath(path.join('server', 'byterails-lsp.js')), transport: TransportKind.stdio }
-  return new LanguageClient('byterails', 'Byterails', serverOptions, {
-    documentSelector: [{ language: 'byterails' }],
+    : { module: context.asAbsolutePath(path.join('server', 'dsl-lsp.js')), transport: TransportKind.stdio }
+  return new LanguageClient('dsl', 'DSL', serverOptions, {
+    documentSelector: [{ language: 'dsl' }],
   })
 }
 
@@ -22,7 +22,7 @@ async function activate(context) {
   await client.start()
   context.subscriptions.push(
     vscode.workspace.onDidChangeConfiguration(async (event) => {
-      if (!event.affectsConfiguration('byterails.server.command')) return
+      if (!event.affectsConfiguration('dsl.server.command')) return
       await client?.stop()
       client = createClient(context)
       await client.start()

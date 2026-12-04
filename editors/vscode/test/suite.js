@@ -1,4 +1,4 @@
-// Runs in VS Code: opens samples/byterails.kts and checks what the language server says about it.
+// Runs in VS Code: opens test/example.dsl and checks what the language server says about it.
 const assert = require('node:assert/strict')
 const path = require('node:path')
 const vscode = require('vscode')
@@ -29,10 +29,10 @@ function decode(document, tokens, legend) {
 }
 
 exports.run = async function () {
-  const file = path.resolve(__dirname, '../../../samples/byterails.kts')
+  const file = path.resolve(__dirname, 'example.dsl')
   const document = await vscode.workspace.openTextDocument(file)
   await vscode.window.showTextDocument(document)
-  assert.equal(document.languageId, 'byterails')
+  assert.equal(document.languageId, 'dsl')
 
   const legend = await waitFor('legend', () =>
     vscode.commands.executeCommand('vscode.provideDocumentSemanticTokensLegend', document.uri))
@@ -42,30 +42,37 @@ exports.run = async function () {
   })
   const decoded = decode(document, tokens, legend)
   for (const expected of [
-    '1:1 // Architecture rules, checked on the compiled classes by the byterails Maven plugin (app/pom.xml). comment',
-    '4:1 byterails keyword+defaultLibrary',
-    '5:5 kotlin macro+defaultLibrary',
-    '19:5 pkg keyword+defaultLibrary',
-    '19:10 api namespace+declaration',
-    '21:9 exclusive function+defaultLibrary',
-    '21:59 Configuration class',
+    '1:1 // Services and what they may use comment',
+    '2:1 service keyword',
+    '2:9 "orders" string',
+    '3:5 replicas function',
+    '3:14 3 number',
+    '4:11 community namespace',
+    '4:36 PaymentClient class',
+    '5:5 routes keyword',
+    '7:9 post function',
+    '7:25 auth parameter',
+    '7:32 true keyword',
   ]) {
     assert.ok(decoded.includes(expected), `expected the token ${expected}`)
   }
   console.log(`semantic tokens: ${decoded.length}`)
 
   const symbols = await vscode.commands.executeCommand('vscode.executeDocumentSymbolProvider', document.uri)
-  assert.equal(symbols[0].name, 'byterails')
-  assert.equal(symbols[0].children[2].name, 'api')
-  console.log(`outline: ${symbols[0].children.length} entries in byterails`)
+  assert.equal(symbols[0].name, 'orders')
+  assert.equal(symbols[0].detail, 'service')
+  assert.deepEqual(symbols[0].children.map((s) => s.name), ['replicas()', 'community.flock.payments.PaymentClient', 'routes'])
+  console.log(`outline: ${symbols[0].children.length} entries in ${symbols[0].name}`)
 
   assert.deepEqual(vscode.languages.getDiagnostics(document.uri), [])
-  // Make a typo: allow becomes alow on line 22
+  // Delete the ")" at the end of line 3: replicas(3)
+  const line = document.lineAt(2)
+  assert.ok(line.text.endsWith(')'))
   const edit = new vscode.WorkspaceEdit()
-  edit.delete(document.uri, new vscode.Range(21, 9, 21, 10))
+  edit.delete(document.uri, new vscode.Range(2, line.text.length - 1, 2, line.text.length))
   assert.ok(await vscode.workspace.applyEdit(edit))
   const diagnostic = await waitFor('diagnostic', () =>
-    vscode.languages.getDiagnostics(document.uri).find((d) => d.code === 'unknown-function'))
-  assert.equal(diagnostic.range.start.line, 21)
+    vscode.languages.getDiagnostics(document.uri).find((d) => d.code === 'syntax'))
+  assert.equal(diagnostic.range.start.line, 2)
   console.log(`diagnostic: ${diagnostic.message}`)
 }

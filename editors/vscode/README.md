@@ -1,24 +1,33 @@
-# Byterails
+# dsl-lang
 
-Language support for `byterails.kts`, the architecture rules that the byterails Maven plugin checks on the compiled
-classes of an application.
+Language support for `.dsl` files: domain-specific languages written in the syntax of Kotlin, made of calls with
+arguments and trailing blocks.
 
-- **Semantic highlighting.** `byterails`, `pkg` and `slice` are keywords. Presets and options such as `kotlin()`,
-  `hexagonalSpring()` and `flat()` are macros. Rules such as `allow`, `exclusive` and `exported` are functions. In a
-  name such as `"org.springframework.context.annotation.Configuration"`, every package is a namespace and every class is
-  a class.
-- **Diagnostics.**
-  - Syntax errors.
-  - Functions the DSL does not have.
-  - Wrong arguments, and a missing or extra block.
-  - Names that cannot be a package or class.
-  - A rule or `pkg` repeated in the same block.
-- **An outline** of every `pkg` and its rules, and **folding** of blocks and comments.
+```
+// Services and what they may use
+service("orders") {
+    replicas(3)
+    uses("community.flock.payments.PaymentClient")
+    routes {
+        get("/orders")
+    }
+}
+```
 
-The extension starts the byterails language server, which it comes with: it needs no Java.
+- **Semantic highlighting.** It goes by the shape of a file, not by the names in it, so it works for any DSL:
+  - A call with a block, such as `service("orders") { }`, is a keyword.
+  - Any other call is a function.
+  - In a string with a dotted name, such as `"community.flock.payments.PaymentClient"`, every package is a namespace
+    and every class is a class.
+  - Strings, numbers, comments, named arguments, `true`, `false` and `null` have their own colors.
+- **Syntax errors**, such as a missing `)`, `}` or `"`.
+- **An outline** of the calls and their blocks, also used for breadcrumbs.
+- **Folding** of blocks, argument lists and comments.
+
+The extension starts the DSL language server, which it comes with: it needs no Java.
 
 ## Settings
 
-- `byterails.server.command`: the command that starts another build of the language server, for example
-  `["java", "-jar", "/path/to/byterails-lsp.jar"]` or a native executable.
-- `byterails.trace.server`: shows the messages between VS Code and the language server in the Byterails output.
+- `dsl.server.command`: the command that starts another build of the language server, for example
+  `["java", "-jar", "/path/to/dsl-lsp.jar"]` or a native executable.
+- `dsl.trace.server`: shows the messages between VS Code and the language server in the DSL output.

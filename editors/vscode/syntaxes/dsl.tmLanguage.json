@@ -1,0 +1,29 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "DSL",
+  "scopeName": "source.dsl",
+  "comment": "Only comments and strings, so the file looks right before the language server answers; the semantic tokens of the server do the rest.",
+  "patterns": [
+    { "include": "#comments" },
+    { "include": "#strings" }
+  ],
+  "repository": {
+    "comments": {
+      "patterns": [
+        { "name": "comment.block.dsl", "begin": "/\\*", "end": "\\*/" },
+        { "name": "comment.line.double-slash.dsl", "match": "//.*$" }
+      ]
+    },
+    "strings": {
+      "patterns": [
+        { "name": "string.quoted.triple.dsl", "begin": "\"\"\"", "end": "\"\"\"" },
+        {
+          "name": "string.quoted.double.dsl",
+          "begin": "\"",
+          "end": "\"|$",
+          "patterns": [{ "name": "constant.character.escape.dsl", "match": "\\\\." }]
+        }
+      ]
+    }
+  }
+}
