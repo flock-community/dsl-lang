@@ -1,6 +1,6 @@
 {
-  "name": "dsl",
-  "displayName": "DSL",
+  "name": "dsl-language",
+  "displayName": "dsl-lang",
   "description": "Semantic highlighting, diagnostics, an outline and folding for byterails.kts architecture rules",
   "version": "0.0.0",
   "publisher": "dsl-lang",
