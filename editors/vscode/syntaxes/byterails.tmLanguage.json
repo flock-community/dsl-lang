@@ -1,0 +1,29 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "Byterails",
+  "scopeName": "source.byterails",
+  "comment": "Only comments and strings, so the file looks right before the language server answers; the semantic tokens of the server do the rest.",
+  "patterns": [
+    { "include": "#comments" },
+    { "include": "#strings" }
+  ],
+  "repository": {
+    "comments": {
+      "patterns": [
+        { "name": "comment.block.byterails", "begin": "/\\*", "end": "\\*/" },
+        { "name": "comment.line.double-slash.byterails", "match": "//.*$" }
+      ]
+    },
+    "strings": {
+      "patterns": [
+        { "name": "string.quoted.triple.byterails", "begin": "\"\"\"", "end": "\"\"\"" },
+        {
+          "name": "string.quoted.double.byterails",
+          "begin": "\"",
+          "end": "\"|$",
+          "patterns": [{ "name": "constant.character.escape.byterails", "match": "\\\\." }]
+        }
+      ]
+    }
+  }
+}
