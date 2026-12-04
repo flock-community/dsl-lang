@@ -1,12 +1,12 @@
 {
-  "name": "dsl",
-  "displayName": "DSL",
+  "name": "dsl-language",
+  "displayName": "dsl-lang",
   "description": "Semantic highlighting, diagnostics, an outline and folding for byterails.kts architecture rules",
   "version": "0.0.0",
   "publisher": "dsl-lang",
   "repository": {
     "type": "git",
-    "url": "https://github.com/flock-community/dsl"
+    "url": "https://github.com/flock-community/dsl-lang"
   },
   "engines": {
     "vscode": "^1.91.0"

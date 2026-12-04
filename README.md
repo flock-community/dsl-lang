@@ -132,8 +132,10 @@ Every push to `main` and every pull request runs these jobs:
 - Test the VS Code extension in VS Code, and keep the `.vsix` as an artifact.
 
 To publish the VS Code extension, create a GitHub release of `main` with a tag such as `v0.1.0`. Once the build passes,
-the `release-vscode` job publishes it to the Marketplace as `dsl-lang.dsl`, with the version of the tag. It uses
-the `VSCODE_TOKEN` secret: a Marketplace token of a member of the `dsl-lang` publisher.
+the `release-vscode` job publishes it to the Marketplace as `dsl-lang.dsl-language`, shown as dsl-lang, with the
+version of the tag. It uses the `VSCODE_TOKEN` secret: a Marketplace token of a member of the `dsl-lang` publisher.
+The `name` in `package.json` has to be unique in the whole Marketplace, not only within the publisher: `dsl` and
+`dsl-lang` are taken by other extensions.
 
 A release of another branch gets an RC version, such as `0.1.0-RC.1`. The pipeline tags it but does not publish it,
 because the Marketplace takes no pre-release versions. The `package.json` of the extension keeps version `0.0.0`; the
