@@ -1,6 +1,6 @@
 package community.flock.dsl.intellij
 
-import com.intellij.ide.plugins.PluginManagerCore
+import com.intellij.ide.plugins.PluginManager
 import com.intellij.openapi.extensions.PluginId
 import com.intellij.openapi.util.IconLoader
 import com.intellij.openapi.vfs.VirtualFile
@@ -21,7 +21,7 @@ internal object DslPlugin {
     val textMateBundle: Path get() = folder.resolve("textmate").resolve("dsl")
 
     private val folder: Path
-        get() = checkNotNull(PluginManagerCore.getPlugin(PluginId.getId(ID))) { "Plugin $ID is not loaded" }.pluginPath
+        get() = checkNotNull(PluginManager.getInstance().findEnabledPlugin(PluginId.getId(ID))) { "Plugin $ID is not loaded" }.pluginPath
 
     fun isDsl(file: VirtualFile): Boolean = !file.isDirectory && file.extension.equals("dsl", ignoreCase = true)
 }
