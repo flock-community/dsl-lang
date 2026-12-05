@@ -119,7 +119,17 @@ data class FoldingRange(val startLine: Int, val endLine: Int, val kind: String? 
 data class CompletionParams(val textDocument: TextDocumentIdentifier, val position: Position)
 
 @Serializable
-data class CompletionItem(val label: String, val kind: Int, val documentation: String? = null)
+data class CompletionItem(
+    val label: String,
+    val kind: Int,
+    val documentation: String? = null,
+    val insertText: String? = null,
+    val insertTextFormat: Int? = null,
+)
+
+object InsertTextFormat {
+    const val SNIPPET = 2
+}
 
 object CompletionItemKind {
     const val FUNCTION = 3

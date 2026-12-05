@@ -19,6 +19,7 @@ import community.flock.dsl.lsp.protocol.DidOpenTextDocumentParams
 import community.flock.dsl.lsp.protocol.ErrorCodes
 import community.flock.dsl.lsp.protocol.FileSystemWatcher
 import community.flock.dsl.lsp.protocol.InitializeResult
+import community.flock.dsl.lsp.protocol.InsertTextFormat
 import community.flock.dsl.lsp.protocol.LogMessageParams
 import community.flock.dsl.lsp.protocol.MessageType
 import community.flock.dsl.lsp.protocol.Position
@@ -75,6 +76,7 @@ class DslLanguageServer(read: (path: String) -> String? = ::readFile, private va
     private val schemas = Schemas(read)
     private var state = State.Starting
     private var watchesSchemas = false
+    private var snippets = false
     private val documents = mutableMapOf<String, OpenDocument>()
 
     /** The exit code once the client sent exit: 0 after a shutdown request, 1 without one. */
@@ -153,6 +155,9 @@ class DslLanguageServer(read: (path: String) -> String? = ::readFile, private va
     private fun initialize(params: JsonElement): JsonElement {
         state = State.Running
         watchesSchemas = listOf("capabilities", "workspace", "didChangeWatchedFiles", "dynamicRegistration")
+            .fold(params as JsonElement?) { element, key -> (element as? JsonObject)?.get(key) }
+            .let { (it as? JsonPrimitive)?.booleanOrNull == true }
+        snippets = listOf("capabilities", "textDocument", "completion", "completionItem", "snippetSupport")
             .fold(params as JsonElement?) { element, key -> (element as? JsonObject)?.get(key) }
             .let { (it as? JsonPrimitive)?.booleanOrNull == true }
         val result = InitializeResult(
@@ -246,12 +251,18 @@ class DslLanguageServer(read: (path: String) -> String? = ::readFile, private va
 
     private fun completion(params: CompletionParams): List<CompletionItem> {
         val document = documents[params.textDocument.uri]?.document ?: return emptyList()
-        return document.completions(document.lines.offset(params.position.toLineColumn())).map { keyword ->
+        return document.proposals(document.lines.offset(params.position.toLineColumn())).map { proposal ->
+            val keyword = proposal.keyword
+            // A client without snippets cannot put the cursor between the parentheses, so it writes the name alone,
+            // which is the label
+            val snippet = proposal.snippet.takeIf { snippets && it != keyword.name }
             CompletionItem(
                 label = keyword.name,
                 // The kinds the highlighting gives them: a call with a block is a keyword, any other a function
                 kind = if (keyword.block != null) CompletionItemKind.KEYWORD else CompletionItemKind.FUNCTION,
                 documentation = keyword.description,
+                insertText = snippet,
+                insertTextFormat = snippet?.let { InsertTextFormat.SNIPPET },
             )
         }
     }

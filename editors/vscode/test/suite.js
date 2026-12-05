@@ -81,6 +81,14 @@ exports.run = async function () {
     'vscode.executeCompletionItemProvider', document.uri, new vscode.Position(5, 8))
   const keywords = completions.items.filter((item) => item.kind === vscode.CompletionItemKind.Function).map((item) => item.label)
   assert.deepEqual(keywords, ['get', 'post'])
+  // After the { of routes on line 5 a keyword is written with its parentheses, and with the quotes of a string.
+  // On line 6, before the ( of get, it is the name alone
+  assert.ok(document.lineAt(4).text.endsWith('{'))
+  const written = await vscode.commands.executeCommand(
+    'vscode.executeCompletionItemProvider', document.uri, new vscode.Position(4, document.lineAt(4).text.length))
+  const get = written.items.find((item) => item.label === 'get')
+  assert.equal(get.insertText.value, 'get("$1")')
+  console.log(`completion: get is written as ${get.insertText.value}`)
   console.log(`completion: ${keywords.join(', ')}`)
 
   // A call that is not a keyword of the schema, before line 6
