@@ -1,5 +1,5 @@
-// What the playground of the site runs in the browser: the checks, the colors and the completion of :language, and
-// the reading of a schema of :server, compiled to site/src/playground/dist/dsl-playground.js.
+// What the playground of the site runs in the browser: the language server of :server, compiled to
+// site/src/playground/dist/dsl-playground.js.
 plugins {
     alias(libs.plugins.kotlin.multiplatform)
 }
@@ -14,7 +14,6 @@ kotlin {
 
     sourceSets {
         jsMain.dependencies {
-            implementation(project(":language"))
             implementation(project(":server"))
         }
         jsTest.dependencies {

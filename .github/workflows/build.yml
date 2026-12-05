@@ -285,8 +285,8 @@ jobs:
           cache: npm
           cache-dependency-path: site/package-lock.json
       # site/src/playground/dist/dsl-playground.js: what the playground runs in the browser
-      - name: Build the checker of the playground
-        run: ./gradlew :playground:sitePlayground
+      - name: Build the language server of the playground
+        run: ./gradlew -Pversion="${{needs.version.outputs.version}}" :playground:sitePlayground
       # Only for the build that is published: every other build is for the address in docusaurus.config.ts
       - name: Ask GitHub Pages for the address of the site
         id: pages

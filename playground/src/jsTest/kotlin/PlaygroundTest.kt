@@ -1,59 +1,74 @@
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class PlaygroundTest {
     private val schema = """
         {
           "root": ["service"],
           "keywords": {
-            "service": { "arguments": ["string"], "block": ["replicas", "routes"], "required": ["routes"], "single": ["replicas"] },
+            "service": { "arguments": ["string"], "block": ["replicas", "routes"], "required": ["routes"] },
             "replicas": { "arguments": ["number"] },
             "routes": { "block": [] }
           }
         }
     """.trimIndent()
 
+    private val files = mutableMapOf("/shop/.dsl/shop.json" to schema)
+    private val sent = mutableListOf<dynamic>()
+    private val receive = languageServer({ files[it] }, { sent.add(JSON.parse<dynamic>(it)) })
+
+    private fun open(script: String) {
+        receive("""{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"capabilities":{}}}""")
+        receive("""{"jsonrpc":"2.0","method":"initialized","params":{}}""")
+        val document = js("({})")
+        document.uri = "file:///shop/shop.dsl"
+        document.languageId = "dsl"
+        document.version = 1
+        document.text = script
+        val params = js("({})")
+        params.textDocument = document
+        val message = js("({})")
+        message.jsonrpc = "2.0"
+        message.method = "textDocument/didOpen"
+        message.params = params
+        receive(JSON.stringify(message))
+    }
+
+    private fun diagnostics(): Array<dynamic> =
+        sent.last { it.method == "textDocument/publishDiagnostics" }.params.diagnostics.unsafeCast<Array<dynamic>>()
+
     @Test
-    fun aScriptThatSatisfiesTheSchemaHasNoProblems() {
-        val checked = check(schema, "service(\"orders\") {\n    replicas(3)\n    routes { }\n}\n")
-        assertNull(checked.schemaError)
-        assertEquals(0, checked.problems.length)
-        assertEquals("keyword", checked.highlights[0].type)
+    fun theServerAnswersInitialize() {
+        open("")
+        assertEquals("dsl", sent.first().result.serverInfo.name)
     }
 
     @Test
-    fun aProblemSaysWhereItIsAndWhatItIs() {
-        val checked = check(schema, "service(\"orders\") { }")
-        assertEquals(1, checked.problems.length)
-        val problem = checked.problems[0]
-        assertEquals(0, problem.from)
-        assertEquals(7, problem.to)
-        assertEquals("'service' requires 'routes' in its block", problem.message)
-        assertEquals("missing-keyword", problem.code)
-        assertEquals("error", problem.severity)
+    fun aScriptIsCheckedAgainstTheSchemaThatIsRead() {
+        open("service(\"orders\") { }")
+        val diagnostics = diagnostics()
+        assertEquals(1, diagnostics.size)
+        assertEquals("'service' requires 'routes' in its block", diagnostics[0].message)
     }
 
     @Test
-    fun aSchemaThatCannotBeUsedLeavesTheSyntaxErrors() {
-        val checked = check("""{ "root": ["service"], "keywords": {} }""", "anything(")
-        assertEquals("root names 'service', which is not in keywords", checked.schemaError)
-        assertEquals("syntax", checked.problems[0].code)
+    fun aChangeOfTheSchemaChecksTheScriptAgain() {
+        open("service(\"orders\") { }")
+        files["/shop/.dsl/shop.json"] = schema.replace("\"required\": [\"routes\"]", "\"required\": []")
+        receive("""{"jsonrpc":"2.0","method":"workspace/didChangeWatchedFiles","params":{"changes":[]}}""")
+        assertEquals(0, diagnostics().size)
     }
 
     @Test
-    fun completionGivesTheKeywordsOfTheBlockWithTheirSnippets() {
-        val script = "service(\"orders\") {\n    \n}\n"
-        val proposals = complete(schema, script, script.indexOf("\n}"))
-        assertEquals(listOf("replicas", "routes"), proposals.map { it.name })
-        assertEquals("replicas($1)", proposals[0].snippet)
-        assertEquals(false, proposals[0].required)
-        assertEquals(true, proposals[1].required)
-        assertEquals(true, proposals[1].block)
-    }
-
-    @Test
-    fun withoutASchemaToUseNothingIsCompleted() {
-        assertEquals(0, complete("{", "", 0).size)
+    fun theKeywordsOfABlockAreCompleted() {
+        open("service(\"orders\") {\n    \n}\n")
+        receive(
+            """{"jsonrpc":"2.0","id":2,"method":"textDocument/completion",""" +
+                """"params":{"textDocument":{"uri":"file:///shop/shop.dsl"},"position":{"line":1,"character":4}}}""",
+        )
+        val items = sent.last().result.unsafeCast<Array<dynamic>>()
+        assertEquals(listOf("replicas", "routes"), items.map { it.label.unsafeCast<String>() })
+        assertTrue(items[1].detail == "required")
     }
 }

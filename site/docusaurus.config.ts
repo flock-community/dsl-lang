@@ -54,6 +54,14 @@ const config: Config = {
       } satisfies Preset.Options,
     ],
   ],
+  plugins: [
+    // The language server of the playground is the one that runs on Node.js, where it reads its files with
+    // node:fs. In the browser it gets its files from the playground, and there is no such module to bundle.
+    () => ({
+      name: "playground",
+      configureWebpack: () => ({ externals: { "node:fs": "var {}" } }),
+    }),
+  ],
   themeConfig: {
     colorMode: {
       defaultMode: "dark",

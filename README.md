@@ -367,8 +367,7 @@ server/     The language server protocol and the reading of schemas, also in com
             a file.
 java/       The Java library: language/ as one jar for Maven Central, and its tests, in Java.
 npm/        The npm package: language/ compiled to JavaScript, with the package.json, the types and the tests.
-playground/ What the playground of the site runs in the browser: the checks, the colors and the completion,
-            compiled to JavaScript. `./gradlew :playground:sitePlayground` copies it into site/.
+playground/ What the playground of the site runs in the browser: the language server, compiled to JavaScript. `./gradlew :playground:sitePlayground` copies it into site/.
 editors/    The VS Code extension, the IntelliJ plugin, and the grammar and language configuration of the Orca
             plugin.
 orca-plugin.json

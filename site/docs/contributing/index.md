@@ -14,7 +14,7 @@ The [repository](https://github.com/flock-community/dsl-lang) is one Gradle buil
 | `server/` | The language server protocol and the reading of schemas, also in common Kotlin (kotlinx.serialization for the JSON), and per platform a small main that connects it to stdin and stdout, and the reading of a file. |
 | `java/` | The Java library: `language/` as one jar for Maven Central, and its tests, in Java. |
 | `npm/` | The npm package: `language/` compiled to JavaScript, with the `package.json`, the types and the tests. |
-| `playground/` | What the [playground](site.md#the-playground) of the site runs in the browser: `language/` and the reading of a schema of `server/`, compiled to JavaScript. |
+| `playground/` | What the [playground](site.md#the-playground) of the site runs in the browser: the language server of `server/`, compiled to JavaScript. |
 | `editors/` | The VS Code extension, the IntelliJ plugin, and the grammar and language configuration of the Orca plugin. |
 | `orca-plugin.json` | The Orca plugin. Orca wants it at the root of the repository. |
 | `artwork/` | The logo and the wordmark, in the black and yellow of Flock. |
