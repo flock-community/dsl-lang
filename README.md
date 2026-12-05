@@ -235,14 +235,14 @@ nothing else. With Maven:
 <dependency>
     <groupId>community.flock.dsl</groupId>
     <artifactId>dsl-lang</artifactId>
-    <version>0.1.0</version>
+    <version>0.0.6</version>
 </dependency>
 ```
 
 With Gradle:
 
 ```kotlin
-implementation("community.flock.dsl:dsl-lang:0.1.0")
+implementation("community.flock.dsl:dsl-lang:0.0.6")
 ```
 
 ```java
