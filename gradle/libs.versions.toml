@@ -5,8 +5,12 @@ intellij-platform = "2.20.1"
 # The oldest IntelliJ IDEA the plugin runs in, which it is compiled against
 intellij-idea = "2026.1.4"
 junit4 = "4.13.2"
+junit = "6.1.3"
+maven-publish = "0.37.0"
 
 [libraries]
+kotlin-stdlib = { module = "org.jetbrains.kotlin:kotlin-stdlib", version.ref = "kotlin" }
+junit-bom = { module = "org.junit:junit-bom", version.ref = "junit" }
 kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "kotlinx-serialization" }
 junit4 = { module = "junit:junit", version.ref = "junit4" }
 
@@ -15,3 +19,4 @@ kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
 kotlin-multiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref = "kotlin" }
 kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
 intellij-platform = { id = "org.jetbrains.intellij.platform", version.ref = "intellij-platform" }
+maven-publish = { id = "com.vanniktech.maven.publish", version.ref = "maven-publish" }

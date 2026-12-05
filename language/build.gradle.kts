@@ -1,14 +1,19 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
-// The DSL itself: lexer, parser, highlighting, checks, outline and folding. Pure common Kotlin, no dependencies,
-// so it can be used by the language server on every platform, and by anything else that wants to read the DSL.
+// The DSL itself: lexer, parser, highlighting, checks, outline and folding, and a script as calls, arguments and
+// values for an application to read. Common Kotlin without dependencies, so the language server uses it on every
+// platform; :java publishes it to Maven Central and :npm to npm.
 plugins {
     alias(libs.plugins.kotlin.multiplatform)
 }
 
 kotlin {
     jvm {
-        compilerOptions.jvmTarget = JvmTarget.JVM_17
+        compilerOptions {
+            jvmTarget = JvmTarget.JVM_17
+            // The name of the .kotlin_module file in the jar that is published: "language" could be anyone's
+            moduleName = "dsl-language"
+        }
     }
     js {
         nodejs()

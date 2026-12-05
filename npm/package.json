@@ -1,0 +1,46 @@
+{
+  "name": "@flock/dsl-lang",
+  "version": "0.0.0",
+  "description": "Parse a .dsl file, a domain-specific language in the syntax of Kotlin, and read its calls, arguments and blocks.",
+  "keywords": [
+    "dsl",
+    "dsl-lang",
+    "parser",
+    "kotlin"
+  ],
+  "license": "Apache-2.0",
+  "homepage": "https://github.com/flock-community/dsl-lang#libraries",
+  "bugs": "https://github.com/flock-community/dsl-lang/issues",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/flock-community/dsl-lang.git",
+    "directory": "npm"
+  },
+  "main": "index.js",
+  "types": "index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "import": "./index.mjs",
+      "require": "./index.js"
+    }
+  },
+  "files": [
+    "index.js",
+    "index.mjs",
+    "index.d.ts",
+    "dist/dsl-lang.js"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "test": "tsc -p test && node --test test/*.test.js test/*.test.mjs"
+  },
+  "devDependencies": {
+    "typescript": "^7.0.2"
+  }
+}
