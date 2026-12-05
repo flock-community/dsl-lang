@@ -295,17 +295,24 @@ jobs:
           distribution: 'temurin'
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v6
-      - name: Build the IntelliJ plugin with the version of the release
-        run: ./gradlew :intellij:buildPlugin
-      - name: Add the IntelliJ plugin to the release
+      - name: Build and sign the IntelliJ plugin with the version of the release
+        env:
+          JETBRAINS_CERTIFICATE_CHAIN: ${{ secrets.JETBRAINS_CERTIFICATE_CHAIN }}
+          JETBRAINS_PRIVATE_KEY: ${{ secrets.JETBRAINS_PRIVATE_KEY }}
+          JETBRAINS_PRIVATE_KEY_PASSWORD: ${{ secrets.JETBRAINS_PRIVATE_KEY_PASSWORD }}
+        run: ./gradlew :intellij:signPlugin :intellij:verifyPluginSignature
+      - name: Add the signed IntelliJ plugin to the release
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.event.release.tag_name }}
-        run: gh release upload "$TAG" editors/intellij/build/distributions/dsl-intellij.zip --clobber --repo "$GITHUB_REPOSITORY"
+        run: gh release upload "$TAG" editors/intellij/build/distributions/signed/dsl-intellij.zip --clobber --repo "$GITHUB_REPOSITORY"
       # The Marketplace takes an update of a plugin it knows: the first version is uploaded by hand
-      - name: Publish the IntelliJ plugin to the JetBrains Marketplace
+      - name: Publish the signed IntelliJ plugin to the JetBrains Marketplace
         env:
           JETBRAINS_TOKEN: ${{ secrets.JETBRAINS_TOKEN }}
+          JETBRAINS_CERTIFICATE_CHAIN: ${{ secrets.JETBRAINS_CERTIFICATE_CHAIN }}
+          JETBRAINS_PRIVATE_KEY: ${{ secrets.JETBRAINS_PRIVATE_KEY }}
+          JETBRAINS_PRIVATE_KEY_PASSWORD: ${{ secrets.JETBRAINS_PRIVATE_KEY_PASSWORD }}
         run: ./gradlew :intellij:publishPlugin
 
   release-server:

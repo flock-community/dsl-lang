@@ -33,6 +33,7 @@ dependencies {
         intellijIdea(libs.versions.intellij.idea)
         bundledPlugin("org.jetbrains.plugins.textmate")
         testFramework(TestFrameworkType.Platform)
+        zipSigner(libs.versions.marketplace.zip.signer)
     }
     testImplementation(libs.junit4)
 }
@@ -56,6 +57,13 @@ intellijPlatform {
             sinceBuild = "261.26222"
             untilBuild = provider { null }
         }
+    }
+    // ./gradlew :intellij:signPlugin, which the release runs: the certificate chain and the private key in PEM, as
+    // they are in the files, line breaks included. An IDE then knows that an update is from the same author.
+    signing {
+        certificateChain = providers.environmentVariable("JETBRAINS_CERTIFICATE_CHAIN")
+        privateKey = providers.environmentVariable("JETBRAINS_PRIVATE_KEY")
+        password = providers.environmentVariable("JETBRAINS_PRIVATE_KEY_PASSWORD")
     }
     // ./gradlew :intellij:publishPlugin, which the release runs: a token of the vendor on the JetBrains Marketplace
     publishing {
@@ -92,4 +100,8 @@ tasks.withType<PrepareSandboxTask>().configureEach {
 
 tasks.buildPlugin {
     archiveFileName = "dsl-intellij.zip"
+}
+
+tasks.signPlugin {
+    signedArchiveFile = layout.buildDirectory.file("distributions/signed/dsl-intellij.zip")
 }

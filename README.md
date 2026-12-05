@@ -279,13 +279,32 @@ it:
   publisher. The `name` in `package.json` has to be unique in the whole Marketplace, not only within the publisher:
   `dsl` and `dsl-lang` are taken by other extensions.
 
-- `release-intellij` builds the IntelliJ plugin with the version of the tag, adds it to the release as
+- `release-intellij` builds the IntelliJ plugin with the version of the tag, signs it, adds it to the release as
   `dsl-intellij.zip` and publishes it to the JetBrains Marketplace as `community.flock.dsl`, shown as dsl-lang. It
-  uses the `JETBRAINS_TOKEN` secret: a token from the [JetBrains Hub](https://hub.jetbrains.com) of a member of the
-  vendor that owns the plugin. The pipeline can only update a plugin the Marketplace knows, so the first version is
-  uploaded by hand, once: build `dsl-intellij.zip` with `VERSION=0.1.0 ./gradlew :intellij:buildPlugin` and upload
-  it at [plugins.jetbrains.com/plugin/add](https://plugins.jetbrains.com/plugin/add). JetBrains reviews it before
-  it is listed. Until then this job fails at its last step, after the zip is added to the release.
+  uses four secrets:
+  - `JETBRAINS_CERTIFICATE_CHAIN`, `JETBRAINS_PRIVATE_KEY` and `JETBRAINS_PRIVATE_KEY_PASSWORD` sign the plugin, so
+    an IDE knows that an update is from the same author. The first two are the whole contents of `chain.crt` and
+    `private.pem`, made once with the commands below; the third is the password you give the first command. Keep
+    the files: a later version signed with another key is not an update of this one to the Marketplace.
+  - `JETBRAINS_TOKEN` is a token from the [JetBrains Hub](https://hub.jetbrains.com) of a member of the vendor that
+    owns the plugin.
+
+  The pipeline can only update a plugin the Marketplace knows, so the first version is uploaded by hand, once: take
+  `dsl-intellij.zip` from the first release, which is signed, and upload it at
+  [plugins.jetbrains.com/plugin/add](https://plugins.jetbrains.com/plugin/add). JetBrains reviews it before it is
+  listed. Until then this job fails at its last step, after the zip is added to the release.
+
+```bash
+openssl genpkey -aes-256-cbc -algorithm RSA -out private_encrypted.pem -pkeyopt rsa_keygen_bits:4096
+```
+
+```bash
+openssl rsa -in private_encrypted.pem -out private.pem
+```
+
+```bash
+openssl req -key private.pem -new -x509 -days 365 -out chain.crt
+```
 
 Orca has no pipeline job: its plugin directory reads the tag itself. Before you create the release, set `version` in
 [`orca-plugin.json`](orca-plugin.json) to the version of the tag and merge that to `main`, so that the tagged commit
