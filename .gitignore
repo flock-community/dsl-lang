@@ -18,3 +18,8 @@ editors/vscode/server/
 editors/vscode/build/
 editors/vscode/.vscode-test/
 *.vsix
+
+# npm package: dependencies, the parser copied in by ./gradlew :npm:npmPackage, packages
+npm/node_modules/
+npm/dist/
+*.tgz

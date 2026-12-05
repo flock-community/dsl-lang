@@ -6,7 +6,8 @@
 # DSL language server
 
 A language server for `.dsl` files: domain-specific languages, made of calls with
-arguments and trailing blocks. It is written in Kotlin Multiplatform, and gives an editor:
+arguments and trailing blocks. With the [libraries](#libraries) for Java and npm, an application reads such a file itself. The
+server is written in Kotlin Multiplatform, and gives an editor:
 
 - **Semantic highlighting.** It goes by the shape of a file, not by the names in it, so it works for any DSL:
   - A call with a block is a keyword.
@@ -158,14 +159,111 @@ node tools/lsp-smoke-test.mjs -- dsl-lsp
 
 [Editors](#editors) shows how to tell an editor to start the server for `.dsl` files.
 
+## Libraries
+
+A library parses a `.dsl` file and gives what is in it: the calls, their arguments and their blocks. There is one for
+Java and one for npm, both named dsl-lang. Both use the parser of the language server, so they read a file exactly as the editor does,
+and they give the same things under the same names.
+
+```
+service("orders") {
+    replicas(3)
+    routes {
+        post("/orders", auth = true)
+    }
+}
+```
+
+### Java
+
+`community.flock.dsl:dsl-lang` on Maven Central, for Java 17 and later. It needs the Kotlin standard library and
+nothing else. With Maven:
+
+```xml
+<dependency>
+    <groupId>community.flock.dsl</groupId>
+    <artifactId>dsl-lang</artifactId>
+    <version>0.1.0</version>
+</dependency>
+```
+
+With Gradle:
+
+```kotlin
+implementation("community.flock.dsl:dsl-lang:0.1.0")
+```
+
+```java
+import community.flock.dsl.language.Dsl;
+import community.flock.dsl.language.DslCall;
+import community.flock.dsl.language.DslFile;
+import community.flock.dsl.language.DslValue;
+
+DslFile file = Dsl.parse(Path.of("services.dsl")).requireValid();
+
+for (DslCall service : file.calls("service")) {
+    String name = service.argument(0).asString();                      // "orders"
+    int replicas = service.call("replicas").argument(0).asInt();       // 3
+    for (DslCall route : service.allCalls("post")) {
+        String path = route.argument(0).asString();                    // "/orders"
+        DslValue auth = route.argument("auth");                        // null when the call does not have it
+        boolean secured = auth != null && auth.asBoolean();            // true
+    }
+}
+```
+
+- `Dsl.parse` takes a `Path` or the text. It never fails on what is in a script: a script with mistakes gives
+  `getProblems()`, and everything that could still be read. `isValid()` tells whether it has errors, and
+  `requireValid()` throws a `DslSyntaxException` with the problems.
+- `calls()` gives the calls directly in a file, a block or the block of a call, `calls(name)` those of one function
+  and `call(name)` the first of them. `allCalls()` gives every call, however deep.
+- `argument(index)` and `argument(name)` give the value of an argument, or `null` when the call does not have it.
+- A `DslValue` is a `DslCall`, `DslString`, `DslNumber`, `DslBoolean`, `DslNull`, `DslName` (`STRICT`),
+  `DslQualified` (`Level.STRICT`) or `DslBlock`. `asString()`, `asInt()`, `asLong()`, `asDouble()`, `asBoolean()` and
+  `asCall()` give `null` for a value that is something else.
+- Every value has its `getRange()`, with lines and columns that count from 1, and its `getSource()`, how it is
+  written in the script. `getComments()` gives the comments of a file.
+
+From Kotlin it is the same library; `parseDsl(text)` is there next to `Dsl.parse`.
+
+### npm
+
+`@flock/dsl-lang`, with TypeScript types and no dependencies. It runs in Node.js and, with a bundler, in a browser.
+
+```bash
+npm install @flock/dsl-lang
+```
+
+```js
+import { readFileSync } from 'node:fs';
+import { allCalls, argument, call, calls, parseOrThrow } from '@flock/dsl-lang';
+
+const file = parseOrThrow(readFileSync('services.dsl', 'utf8'));
+
+for (const service of calls(file, 'service')) {
+  const name = argument(service, 0).value;                         // "orders"
+  const replicas = argument(call(service, 'replicas'), 0).value;   // 3
+  for (const route of allCalls(service, 'post')) {
+    const path = argument(route, 0).value;                         // "/orders"
+    const auth = argument(route, 'auth')?.value ?? false;          // true
+  }
+}
+```
+
+A file is plain objects, so it can go through `JSON.stringify`; the `kind` of a value (`'call'`, `'string'`,
+`'number'`, ...) tells what it is. `parse` never throws and gives the `problems`; `parseOrThrow` throws a
+`DslSyntaxError` for a script with errors. The [README of the package](npm/README.md) has all of it.
+
 ## How it is built
 
 ```
-language/   The DSL: lexer, parser, highlighting, checks, completion, outline and folding. Common Kotlin without
-            dependencies.
+language/   The DSL: lexer, parser, highlighting, checks, completion, outline and folding, and a script as calls,
+            arguments and values, which is what the libraries give. Common Kotlin without dependencies.
 server/     The language server protocol and the reading of schemas, also in common Kotlin (kotlinx.serialization
             for the JSON), and per platform a small main that connects it to stdin and stdout, and the reading of
             a file.
+java/       The Java library: language/ as one jar for Maven Central, and its tests, in Java.
+npm/        The npm package: language/ compiled to JavaScript, with the package.json, the types and the tests.
 editors/    The VS Code extension, the IntelliJ plugin, and the grammar and language configuration of the Orca
             plugin.
 orca-plugin.json
@@ -191,6 +289,16 @@ All of them speak the protocol over stdin and stdout, and are the files of a rel
 `./gradlew build` builds and tests everything this machine can
 build (Kotlin/Native builds the macOS executable on a Mac only). That includes the IntelliJ plugin, for which Gradle
 downloads an IntelliJ IDEA of about 1.7 GB; `./gradlew build -x :intellij:build` leaves it out.
+
+The libraries are built from the same code:
+
+| Library | Gradle task | Output |
+|---|---|---|
+| Java | `./gradlew :java:jar` | `java/build/libs/dsl-lang-0.0.0-SNAPSHOT.jar` |
+| npm | `./gradlew :npm:npmPackage` | `npm/dist/dsl-lang.js`, which completes the package in `npm` |
+
+`./gradlew :java:publishToMavenLocal` puts the Java library in `~/.m2`, and `npm pack ./npm` makes the package
+of the npm package, to try either in an application before it is released.
 
 ## Editors
 
@@ -303,6 +411,18 @@ semantic tokens: the server is what highlights the file.
 This runs the tests in `language/src/commonTest` and `server/src/commonTest` on the JVM, on Node.js and natively.
 They include `samples/example.dsl`, which must parse without a single problem and fit its schema.
 
+The tests of the Java library are written in Java and use the jar
+that is published. Those of the npm package use the package as an application does, with `require` and with `import`,
+and check its types with TypeScript:
+
+```bash
+./gradlew :npm:npmPackage
+```
+
+```bash
+cd npm && npm install && npm test
+```
+
 The smoke test starts a build of the server, opens a script and checks the answers. A script with a schema must fit
 it, and the test then also asks for a completion and adds a keyword the schema does not have. It runs against the jar, the
 Node.js script or a native executable. With `--html` it also writes the script colored by the semantic tokens.
@@ -335,10 +455,11 @@ Every push to `main` and every pull request runs these jobs:
 - Test the VS Code extension in VS Code, and keep the `.vsix` as an artifact.
 - Build and test the IntelliJ plugin, check it with the plugin verifier of JetBrains against the oldest and the
   newest IDE it is for, and keep `dsl-intellij.zip` as an artifact.
-- Keep the builds of the server as artifacts (`dsl-lsp-linux`, `dsl-lsp-macos` and `dsl-lsp-windows`), so a pull
-  request can be tried before it is released.
+- Test the libraries: the Java library with the rest of the build, the npm package with `npm test`.
+- Keep the builds of the server as artifacts (`dsl-lsp-linux`, `dsl-lsp-macos` and `dsl-lsp-windows`), and the jar
+  and the npm package of the libraries (`dsl-lang`), so a pull request can be tried before it is released.
 
-To release, create a GitHub release of `main` with a tag such as `v0.1.0`. Once the build passes, three jobs publish
+To release, create a GitHub release of `main` with a tag such as `v0.1.0`. Once the build passes, five jobs publish
 it:
 
 - `release-server` adds the builds of the server that this run tested to the release, with a `checksums.txt`. These
@@ -356,16 +477,28 @@ it:
   version is uploaded by hand, once: build `dsl-intellij.zip` with `VERSION=0.1.0 ./gradlew :intellij:buildPlugin`
   and upload it at [plugins.jetbrains.com/plugin/add](https://plugins.jetbrains.com/plugin/add). JetBrains reviews
   it before it is listed. Until then this job fails at its last step, after the zip is added to the release.
+- `release-maven-central` publishes the Java library as `community.flock.dsl:dsl-lang`, signed, and releases it without
+  a manual step in the Central Portal. It uses four secrets, the same as wirespec: `SONATYPE_USERNAME` and
+  `SONATYPE_PASSWORD`, a user token of [central.sonatype.com](https://central.sonatype.com) of an account that may
+  publish under the `community.flock` namespace, and `GPG_PRIVATE_KEY` and `GPG_PASSPHRASE`, the armored private
+  key (`gpg --armor --export-secret-keys`) and its passphrase. The public key has to be on a key server, such as
+  `keys.openpgp.org`.
+- `release-npm` publishes the npm package as `@flock/dsl-lang`. It uses npm trusted publishing, so it needs no secret:
+  on npmjs.com, under the settings of the package, the trusted publisher has to be this repository with the
+  workflow `build.yml`. A package can only get a trusted publisher once it exists, so for the first release set
+  the `NPM_TOKEN` secret to a token that may publish to the `@flock` scope, and remove it afterwards.
 
 Orca has no pipeline job: its plugin directory reads the tag itself. Before you create the release, set `version` in
 [`orca-plugin.json`](orca-plugin.json) to the version of the tag and merge that to `main`, so that the tagged commit
 has it. The repository needs the `orca-plugin` topic, once, to be listed at
 `https://orca.dev/plugins/flock-community/dsl-lang`.
 
-A release of another branch gets an RC version, such as `0.1.0-RC.1`. The pipeline tags it but does not publish it:
-the Marketplace takes no pre-release versions, and `releases/latest/download` has to give a build of `main`. The
-`package.json` of the extension keeps version `0.0.0`; the
-release sets the real one.
+A release of another branch gets an RC version, such as `0.1.0-RC.1`. The pipeline tags it and publishes the libraries
+only: an application asks for a library by its version, and on npm an RC gets the tag `rc`, so `npm install
+@flock/dsl-lang` keeps giving the latest release of `main`. The extension, the plugin and the server are not published: the
+Marketplaces take stable versions, and `releases/latest/download` has to give a build of `main`. The
+`package.json` of the extension and of the npm package keep version `0.0.0`, and the Gradle build
+`0.0.0-SNAPSHOT`; the release sets the real one.
 
 ## The DSL
 

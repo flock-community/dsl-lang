@@ -1,9 +1,10 @@
 name: Build
 
 # The same setup as wirespec: every push and pull request is built and tested, and a GitHub release with a tag
-# v{major}.{minor}.{patch} publishes the VS Code extension and the IntelliJ plugin, and adds the builds of the
-# language server and the plugin to the release.
-# A release of main publishes that version; a release of another branch gets an RC version, which is not published.
+# v{major}.{minor}.{patch} publishes the VS Code extension and the IntelliJ plugin, adds the builds of the
+# language server and the plugin to the release, and publishes the libraries to Maven Central and npm.
+# A release of main publishes that version; a release of another branch gets an RC version, of which only the
+# libraries are published.
 
 on:
   push:
@@ -44,6 +45,22 @@ jobs:
           node tools/lsp-smoke-test.mjs -- java -jar server/build/libs/dsl-lsp.jar
           node tools/lsp-smoke-test.mjs -- node editors/vscode/server/dsl-lsp.js
           node tools/lsp-smoke-test.mjs -- server/build/bin/linuxX64/releaseExecutable/dsl-lsp.kexe
+      - name: Test the npm package
+        working-directory: npm
+        run: |
+          npm ci
+          npm test
+      - name: Collect the libraries
+        run: |
+          mkdir libraries
+          cp java/build/libs/dsl-lang-*.jar libraries/
+          npm pack ./npm --pack-destination libraries
+      - name: Archive the libraries
+        uses: actions/upload-artifact@v4
+        with:
+          name: dsl-lang
+          path: libraries/
+          if-no-files-found: error
       - name: Collect the language server builds
         run: |
           mkdir dist
@@ -338,3 +355,83 @@ jobs:
           sha256sum dsl-lsp* > checksums.txt
           cat checksums.txt
           gh release upload "$TAG" dsl-lsp* checksums.txt --clobber --repo "$GITHUB_REPOSITORY"
+
+  release-maven-central:
+
+    runs-on: ubuntu-latest
+
+    # RC versions too: Maven Central takes them, and a build asks for a version by its number
+
+    needs:
+      - version
+
+    env:
+      VERSION: ${{needs.version.outputs.version}}
+      # The Maven publish plugin reads these as Gradle properties, by the ORG_GRADLE_PROJECT_ prefix
+      ORG_GRADLE_PROJECT_mavenCentralUsername: ${{ secrets.SONATYPE_USERNAME }}
+      ORG_GRADLE_PROJECT_mavenCentralPassword: ${{ secrets.SONATYPE_PASSWORD }}
+      ORG_GRADLE_PROJECT_signingInMemoryKey: ${{ secrets.GPG_PRIVATE_KEY }}
+      ORG_GRADLE_PROJECT_signingInMemoryKeyPassword: ${{ secrets.GPG_PASSPHRASE }}
+
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up JDK
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+      - name: Publish the Java library to Maven Central
+        run: ./gradlew :java:publishToMavenCentral -Pversion="$VERSION" --no-configuration-cache
+
+  release-npm:
+
+    runs-on: ubuntu-latest
+
+    needs:
+      - version
+
+    # npm trusted publishing: the job trades a GitHub id-token for a short-lived token of the registry, so it needs
+    # no secret. On npmjs.com the trusted publisher of @flock/dsl-lang has to be this repository and build.yml.
+    permissions:
+      contents: read
+      id-token: write
+
+    env:
+      VERSION: ${{needs.version.outputs.version}}
+      # Only for the first release: a package has no trusted publisher before it exists. Remove the secret after it.
+      NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up JDK
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Update npm
+        # Trusted publishing needs npm 11.5.1 or later
+        run: |
+          npm install -g npm@latest
+          npm --version
+      - name: Build the npm package
+        run: ./gradlew :npm:npmPackage
+      - name: Publish the npm package
+        working-directory: npm
+        run: |
+          npm version "$VERSION" --no-git-tag-version
+          if [[ -n "$NPM_TOKEN" ]]; then
+            npm config set //registry.npmjs.org/:_authToken "$NPM_TOKEN"
+          fi
+          # An RC must not become what `npm install @flock/dsl-lang` gives
+          if [[ "$VERSION" == *"-RC."* ]]; then
+            npm publish --access public --tag rc
+          else
+            npm publish --access public
+          fi
