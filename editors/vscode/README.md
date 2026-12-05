@@ -16,7 +16,7 @@ service("orders") {
 
 - **Semantic highlighting.** It goes by the shape of a file, not by the names in it, so it works for any DSL:
   - A call with a block, such as `service("orders") { }`, is a keyword.
-  - Any other call is a function.
+  - Any other call is a function, also one that leaves out its parentheses: a name on its own, such as `strict`.
   - In a string with a dotted name, such as `"community.flock.payments.PaymentClient"`, every package is a namespace
     and every class is a class.
   - Strings, numbers, comments, named arguments, `true`, `false` and `null` have their own colors.

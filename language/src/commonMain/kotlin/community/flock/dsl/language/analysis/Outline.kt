@@ -26,7 +26,7 @@ data class OutlineSymbol(
  * - A call with a single string argument, such as `pkg("api") { }` or `allow("org.slf4j")`, is shown by that
  *   string, with the name of the call as its detail. With a block it is a package, without one a property.
  * - Any other call is shown by its name: with a block it is a module at the top of the script and a namespace
- *   in another block, and without one a function.
+ *   in another block, and without one a function, shown as it is written: `flat()` or `flat`.
  */
 class Outline(private val script: Script) {
     fun symbols(): List<OutlineSymbol> = symbols(script.statements, topLevel = true)
@@ -51,7 +51,8 @@ class Outline(private val script: Script) {
             topLevel -> SymbolKind.Module
             else -> SymbolKind.Namespace
         }
-        val name = if (call.lambda == null) "${call.name}()" else call.name
+        // As it is written: `flat()` with its parentheses, `flat` without
+        val name = if (call.lambda == null && call.arguments != null) "${call.name}()" else call.name
         return OutlineSymbol(name, null, kind, call.range, call.callee.range, children)
     }
 

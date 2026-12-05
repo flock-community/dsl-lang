@@ -3,7 +3,7 @@ package community.flock.dsl.language.syntax
 /**
  * Parses a script of a DSL in the syntax of Kotlin: calls with arguments and trailing blocks, which is what the
  * parser understands: `name(arguments) { statements }`, string, number and name expressions, and `a.b`
- * selections. It is made for an editor, so it never gives up: it reports what is wrong as a
+ * selections. A statement that is only a name, such as `strict`, is a call without arguments. It is made for an editor, so it never gives up: it reports what is wrong as a
  * [SyntaxError], skips what it cannot read, and still returns everything that it could.
  */
 class Parser(private val text: String) {
@@ -58,7 +58,9 @@ class Parser(private val text: String) {
             if (!separated && !token.lineBreakBefore) {
                 error(token.range, "Expected a line break or ';' before ${token.describe()}")
             }
-            add(expression())
+            val expression = expression()
+            // A name on its own is a call that leaves out its parentheses, but for true, false and null
+            add(if (expression is NameReference && token.text !in literals) Call(expression.identifier, null, null, expression.range) else expression)
             separated = false
         }
     }
@@ -178,6 +180,8 @@ class Parser(private val text: String) {
     }
 
     private companion object {
+        /** Kotlin literals that read as a name. */
+        val literals = setOf("true", "false", "null")
         val expressionStarts = setOf(TokenKind.Identifier, TokenKind.String, TokenKind.Number, TokenKind.LeftBrace)
     }
 }

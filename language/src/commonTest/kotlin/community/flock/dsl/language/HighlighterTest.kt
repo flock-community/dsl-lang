@@ -29,6 +29,22 @@ class HighlighterTest {
     }
 
     @Test
+    fun a_name_on_its_own_is_a_call_without_parentheses() {
+        assertEquals(
+            listOf("rules Keyword", "kotlin Function", "hexagonalSpring Function", "strict Function", "true Keyword"),
+            highlights("rules {\n    kotlin\n    hexagonalSpring()\n}\nstrict; true"),
+        )
+    }
+
+    @Test
+    fun a_name_that_is_a_value_is_not_a_call() {
+        assertEquals(
+            listOf("level Function", "STRICT Variable", "mode Function", "Level Variable", "STRICT Property"),
+            highlights("level(STRICT)\nmode(Level.STRICT)"),
+        )
+    }
+
+    @Test
     fun the_parts_of_a_dotted_name_in_a_string() {
         assertEquals(
             listOf(

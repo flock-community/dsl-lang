@@ -11,7 +11,7 @@ server is written in Kotlin Multiplatform, and gives an editor:
 
 - **Semantic highlighting.** It goes by the shape of a file, not by the names in it, so it works for any DSL:
   - A call with a block is a keyword.
-  - Any other call is a function.
+  - Any other call is a function, also one that leaves out its parentheses: a name on its own, such as `strict`.
   - In a string with a dotted name, every package is a namespace and every class is a class.
   - Strings, numbers, comments, named arguments, `true`, `false` and `null` have their own colors.
 - **Syntax errors**, such as a missing `)`, `}` or `"`.
@@ -25,6 +25,7 @@ server is written in Kotlin Multiplatform, and gives an editor:
 ```
 service("orders") {                           keyword, "orders" a string
     replicas(3)                               function, 3 a number
+    strict                                    function: a call without arguments needs no ()
     uses("community.flock.payments.PaymentClient")
                                               function, namespaces, PaymentClient a class
     routes {                                  keyword
@@ -423,7 +424,8 @@ the semantic tokens as colors, the syntax errors and those against a [schema](#s
 keywords, the outline in *Structure*, the breadcrumbs and the folding. Until
 the server answers, the grammar of the VS Code extension colors comments and strings; its language configuration
 gives the editor its brackets, quotes and comment actions. The colors are those of *Settings > Editor > Color Scheme
-> Language Defaults*.
+> Language Defaults*. A string is in one color, as in any other language in the IDE: the packages and classes of a
+dotted name in it are not colored apart.
 
 The LSP client is part of IntelliJ IDEA, WebStorm, PyCharm, GoLand, Rider and the other IDEs of JetBrains, but not of
 Android Studio or of an IDE built from the open source code. In those, install the server and the
@@ -554,7 +556,7 @@ Marketplaces take stable versions, and `releases/latest/download` has to give a 
 ## The DSL
 
 The server reads a `.dsl` file as Kotlin code made of calls: `name(arguments) { statements }`, where the arguments
-and the block are each optional. An argument can be named (`auth = true`) and is a string, a number, a name, a
+and the block are each optional. A statement that is only a name is a call as well: `strict` is `strict()`. An argument can be named (`auth = true`) and is a string, a number, a name, a
 dotted name (`a.b`) or another call. Comments are `//` and `/* */`, strings are `"..."` (with escapes and `${...}`
 templates) or `"""..."""`. Statements are separated by a line break or `;`.
 
