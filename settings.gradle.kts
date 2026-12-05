@@ -13,4 +13,5 @@ dependencyResolutionManagement {
 
 rootProject.name = "dsl-lsp"
 
-include(":language", ":server")
+include(":language", ":server", ":intellij")
+project(":intellij").projectDir = file("editors/intellij")
