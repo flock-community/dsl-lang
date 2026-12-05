@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 // Talks to a build of the language server over stdio the way an editor does, and checks its answers about a script.
 //
-//   node tools/lsp-smoke-test.mjs [--file samples/byterails.kts] [--html preview.html] -- <command to start the server>
+//   node tools/lsp-smoke-test.mjs [--file samples/example.dsl] [--html preview.html] -- <command to start the server>
 //
-//   node tools/lsp-smoke-test.mjs -- java -jar server/build/libs/byterails-lsp.jar
-//   node tools/lsp-smoke-test.mjs -- node editors/vscode/server/byterails-lsp.js
-//   node tools/lsp-smoke-test.mjs -- server/build/bin/linuxX64/releaseExecutable/byterails-lsp.kexe
+//   node tools/lsp-smoke-test.mjs -- java -jar server/build/libs/dsl-lsp.jar
+//   node tools/lsp-smoke-test.mjs -- node editors/vscode/server/dsl-lsp.js
+//   node tools/lsp-smoke-test.mjs -- server/build/bin/linuxX64/releaseExecutable/dsl-lsp.kexe
 //
 // With --html it also writes the script as HTML, colored by the semantic tokens of the server.
 import { spawn } from 'node:child_process'
@@ -23,7 +23,7 @@ const option = (name, fallback) => {
   const index = args.indexOf(name)
   return index >= 0 && index < separator ? args[index + 1] : fallback
 }
-const file = resolve(option('--file', fileURLToPath(new URL('../samples/byterails.kts', import.meta.url))))
+const file = resolve(option('--file', fileURLToPath(new URL('../samples/example.dsl', import.meta.url))))
 const html = option('--html')
 const [command, ...commandArgs] = args.slice(separator + 1)
 
@@ -91,7 +91,7 @@ const legend = initialize.capabilities.semanticTokensProvider.legend
 console.log(`server: ${initialize.serverInfo.name} ${initialize.serverInfo.version}`)
 send({ method: 'initialized', params: {} })
 
-send({ method: 'textDocument/didOpen', params: { textDocument: { uri, languageId: 'byterails', version: 1, text } } })
+send({ method: 'textDocument/didOpen', params: { textDocument: { uri, languageId: 'dsl', version: 1, text } } })
 const diagnostics = (await waitFor((message) => message.method === 'textDocument/publishDiagnostics')).params.diagnostics
 const lines = text.split(/\r\n|\r|\n/)
 for (const diagnostic of diagnostics) {
@@ -132,7 +132,7 @@ if (code !== 0) fail(`the server exited with ${code}`)
 if (html) {
   const colors = {
     comment: '#6a9955', string: '#ce9178', number: '#b5cea8', keyword: '#569cd6', function: '#dcdcaa',
-    macro: '#c586c0', namespace: '#4ec9b0', class: '#4fc1ff', parameter: '#9cdcfe', variable: '#9cdcfe', property: '#9cdcfe',
+    namespace: '#4ec9b0', class: '#4fc1ff', parameter: '#9cdcfe', variable: '#9cdcfe', property: '#9cdcfe',
   }
   const escape = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
   const byLine = lines.map(() => [])
@@ -142,8 +142,7 @@ if (html) {
     let column = 0
     for (const token of byLine[index]) {
       out += escape(content.slice(column, token.start))
-      const style = `color:${colors[token.type] ?? 'inherit'}${token.modifiers.includes('declaration') ? ';font-weight:600' : ''}`
-      out += `<span style="${style}" title="${token.type} ${token.modifiers.join(' ')}">${escape(content.slice(token.start, token.start + token.length))}</span>`
+      out += `<span style="color:${colors[token.type] ?? 'inherit'}" title="${[token.type, ...token.modifiers].join(' ')}">${escape(content.slice(token.start, token.start + token.length))}</span>`
       column = token.start + token.length
     }
     return `<span class="n">${index + 1}</span>${out + escape(content.slice(column))}`
@@ -157,7 +156,7 @@ header { padding: 8px 16px; background: #181818; border-bottom: 1px solid #2b2b2
 pre { margin: 0; padding: 12px 16px; font: inherit; }
 .n { display: inline-block; width: 3em; margin-right: 1.5em; text-align: right; color: #6e7681; user-select: none; }
 </style></head>
-<body><header>Semantic tokens of the byterails language server: ${legendHtml}</header><pre>${body}</pre></body></html>
+<body><header>Semantic tokens of the DSL language server: ${legendHtml}</header><pre>${body}</pre></body></html>
 `)
   console.log(`  wrote ${html}`)
 }

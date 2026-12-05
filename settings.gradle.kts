@@ -11,6 +11,6 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "byterails-lsp"
+rootProject.name = "dsl-lsp"
 
 include(":language", ":server")

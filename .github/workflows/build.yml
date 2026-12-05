@@ -39,9 +39,9 @@ jobs:
         run: ./gradlew build
       - name: Smoke test the JVM, Node.js and Linux builds of the server
         run: |
-          node tools/lsp-smoke-test.mjs -- java -jar server/build/libs/byterails-lsp.jar
-          node tools/lsp-smoke-test.mjs -- node editors/vscode/server/byterails-lsp.js
-          node tools/lsp-smoke-test.mjs -- server/build/bin/linuxX64/releaseExecutable/byterails-lsp.kexe
+          node tools/lsp-smoke-test.mjs -- java -jar server/build/libs/dsl-lsp.jar
+          node tools/lsp-smoke-test.mjs -- node editors/vscode/server/dsl-lsp.js
+          node tools/lsp-smoke-test.mjs -- server/build/bin/linuxX64/releaseExecutable/dsl-lsp.kexe
 
   macos-native-test:
 
@@ -64,7 +64,7 @@ jobs:
       - name: Run macOS native tests
         run: ./gradlew macosArm64Test :server:linkReleaseExecutableMacosArm64
       - name: Smoke test the macOS build of the server
-        run: node tools/lsp-smoke-test.mjs -- server/build/bin/macosArm64/releaseExecutable/byterails-lsp.kexe
+        run: node tools/lsp-smoke-test.mjs -- server/build/bin/macosArm64/releaseExecutable/dsl-lsp.kexe
 
   windows-native-test:
 
@@ -89,7 +89,7 @@ jobs:
         run: ./gradlew mingwX64Test :server:linkReleaseExecutableMingwX64
       - name: Smoke test the Windows build of the server
         shell: bash
-        run: node tools/lsp-smoke-test.mjs -- server/build/bin/mingwX64/releaseExecutable/byterails-lsp.exe
+        run: node tools/lsp-smoke-test.mjs -- server/build/bin/mingwX64/releaseExecutable/dsl-lsp.exe
 
   vscode:
 

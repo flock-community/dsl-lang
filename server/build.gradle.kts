@@ -12,14 +12,14 @@ kotlin {
         compilerOptions.jvmTarget = JvmTarget.JVM_17
     }
     js {
-        outputModuleName = "byterails-lsp"
+        outputModuleName = "dsl-lsp"
         nodejs()
         binaries.executable()
     }
     listOf(linuxX64(), linuxArm64(), macosArm64(), mingwX64()).forEach { target ->
         target.binaries.executable {
-            baseName = "byterails-lsp"
-            entryPoint = "community.flock.byterails.lsp.main"
+            baseName = "dsl-lsp"
+            entryPoint = "community.flock.dsl.lsp.main"
         }
     }
 
@@ -34,24 +34,24 @@ kotlin {
     }
 }
 
-// build/libs/byterails-lsp.jar: the server with all it needs, to run with java -jar
+// build/libs/dsl-lsp.jar: the server with all it needs, to run with java -jar
 val jvmFatJar = tasks.register<Jar>("jvmFatJar") {
     group = "build"
     description = "Builds the language server as one runnable jar."
-    archiveFileName = "byterails-lsp.jar"
-    manifest.attributes("Main-Class" to "community.flock.byterails.lsp.MainKt")
+    archiveFileName = "dsl-lsp.jar"
+    manifest.attributes("Main-Class" to "community.flock.dsl.lsp.MainKt")
     from(kotlin.jvm().compilations["main"].output.allOutputs)
     from(configurations.named("jvmRuntimeClasspath").map { classpath -> classpath.map { zipTree(it) } })
     exclude("META-INF/*.SF", "META-INF/*.DSA", "META-INF/*.RSA", "META-INF/versions/*/module-info.class", "module-info.class")
     duplicatesStrategy = DuplicatesStrategy.EXCLUDE
 }
 
-// editors/vscode/server/byterails-lsp.js: the Node.js build of the server, which the VS Code extension runs
+// editors/vscode/server/dsl-lsp.js: the Node.js build of the server, which the VS Code extension runs
 val vscodeServer = tasks.register<Sync>("vscodeServer") {
     group = "build"
     description = "Copies the Node.js build of the language server into the VS Code extension."
     from(tasks.named("jsProductionExecutableCompileSync")) {
-        include("byterails-lsp.js", "byterails-lsp.js.map")
+        include("dsl-lsp.js", "dsl-lsp.js.map")
     }
     into(rootProject.layout.projectDirectory.dir("editors/vscode/server"))
 }

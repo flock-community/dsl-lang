@@ -1,7 +1,7 @@
 {
   "name": "dsl-language",
   "displayName": "dsl-lang",
-  "description": "Semantic highlighting, diagnostics, an outline and folding for byterails.kts architecture rules",
+  "description": "Highlighting, syntax errors, an outline and folding for .dsl files",
   "version": "0.0.0",
   "publisher": "dsl-lang",
   "repository": {
@@ -12,42 +12,42 @@
     "vscode": "^1.91.0"
   },
   "categories": [
-    "Programming Languages",
-    "Linters"
+    "Programming Languages"
   ],
   "main": "./build/extension.js",
   "contributes": {
     "languages": [
       {
-        "id": "byterails",
+        "id": "dsl",
         "aliases": [
-          "Byterails"
+          "DSL",
+          "dsl"
         ],
-        "filenames": [
-          "byterails.kts"
+        "extensions": [
+          ".dsl"
         ],
         "configuration": "./language-configuration.json"
       }
     ],
     "grammars": [
       {
-        "language": "byterails",
-        "scopeName": "source.byterails",
-        "path": "./syntaxes/byterails.tmLanguage.json"
+        "language": "dsl",
+        "scopeName": "source.dsl",
+        "path": "./syntaxes/dsl.tmLanguage.json"
       }
     ],
     "configuration": {
-      "title": "Byterails",
+      "title": "DSL",
       "properties": {
-        "byterails.server.command": {
+        "dsl.server.command": {
           "type": "array",
           "items": {
             "type": "string"
           },
           "default": [],
-          "markdownDescription": "The command that starts the language server, instead of the Node.js build that comes with the extension. For example `[\"java\", \"-jar\", \"/path/to/byterails-lsp.jar\"]`, or the native build: `[\"/path/to/byterails-lsp\"]`."
+          "markdownDescription": "The command that starts the language server, instead of the Node.js build that comes with the extension. For example `[\"java\", \"-jar\", \"/path/to/dsl-lsp.jar\"]`, or the native build: `[\"/path/to/dsl-lsp\"]`."
         },
-        "byterails.trace.server": {
+        "dsl.trace.server": {
           "type": "string",
           "enum": [
             "off",
@@ -55,12 +55,12 @@
             "verbose"
           ],
           "default": "off",
-          "description": "Shows the messages between VS Code and the language server in the Byterails output channel."
+          "description": "Shows the messages between VS Code and the language server in the DSL output channel."
         }
       }
     },
     "configurationDefaults": {
-      "[byterails]": {
+      "[dsl]": {
         "editor.semanticHighlighting.enabled": true
       }
     }
@@ -68,7 +68,7 @@
   "scripts": {
     "build": "vsce package -o dsl.vsix --no-dependencies --skip-license",
     "esbuild": "esbuild src/extension.js --bundle --outfile=build/extension.js --external:vscode --format=cjs --platform=node",
-    "check:server": "node -e \"if (!require('fs').existsSync('server/byterails-lsp.js')) { console.error('server/byterails-lsp.js is missing: run ./gradlew :server:vscodeServer first'); process.exit(1) }\"",
+    "check:server": "node -e \"if (!require('fs').existsSync('server/dsl-lsp.js')) { console.error('server/dsl-lsp.js is missing: run ./gradlew :server:vscodeServer first'); process.exit(1) }\"",
     "pretest": "npm run esbuild",
     "test": "node test/run.js",
     "vscode:prepublish": "npm run check:server && npm run esbuild",
