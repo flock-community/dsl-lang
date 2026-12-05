@@ -485,8 +485,10 @@ it:
   `keys.openpgp.org`.
 - `release-npm` publishes the npm package as `@flock/dsl-lang`. It uses npm trusted publishing, so it needs no secret:
   on npmjs.com, under the settings of the package, the trusted publisher has to be this repository with the
-  workflow `build.yml`. A package can only get a trusted publisher once it exists, so for the first release set
-  the `NPM_TOKEN` secret to a token that may publish to the `@flock` scope, and remove it afterwards.
+  workflow `build.yml`. A package can only get a trusted publisher once it exists, so the first version is
+  published by hand, once, by a member of the `@flock` organization on npm: `./gradlew :npm:npmPackage`, then in
+  `npm`, `npm version 0.0.1 --no-git-tag-version`, `npm login` and `npm publish --access public`. Do not commit
+  the version: `package.json` keeps `0.0.0`.
 
 Orca has no pipeline job: its plugin directory reads the tag itself. Before you create the release, set `version` in
 [`orca-plugin.json`](orca-plugin.json) to the version of the tag and merge that to `main`, so that the tagged commit

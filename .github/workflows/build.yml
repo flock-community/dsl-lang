@@ -393,15 +393,14 @@ jobs:
       - version
 
     # npm trusted publishing: the job trades a GitHub id-token for a short-lived token of the registry, so it needs
-    # no secret. On npmjs.com the trusted publisher of @flock/dsl-lang has to be this repository and build.yml.
+    # no secret. On npmjs.com the trusted publisher of @flock/dsl-lang has to be this repository and build.yml. A
+    # package gets a trusted publisher once it exists, so its first version is published by hand: see the README.
     permissions:
       contents: read
       id-token: write
 
     env:
       VERSION: ${{needs.version.outputs.version}}
-      # Only for the first release: a package has no trusted publisher before it exists. Remove the secret after it.
-      NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
 
     steps:
       - uses: actions/checkout@v4
@@ -426,9 +425,6 @@ jobs:
         working-directory: npm
         run: |
           npm version "$VERSION" --no-git-tag-version
-          if [[ -n "$NPM_TOKEN" ]]; then
-            npm config set //registry.npmjs.org/:_authToken "$NPM_TOKEN"
-          fi
           # An RC must not become what `npm install @flock/dsl-lang` gives
           if [[ "$VERSION" == *"-RC."* ]]; then
             npm publish --access public --tag rc
