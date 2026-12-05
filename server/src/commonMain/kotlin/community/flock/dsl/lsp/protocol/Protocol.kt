@@ -125,7 +125,16 @@ data class CompletionItem(
     val documentation: String? = null,
     val insertText: String? = null,
     val insertTextFormat: Int? = null,
+    /** Shown next to the label. */
+    val detail: String? = null,
+    /** The same, for a client that shows this instead: since 3.17. */
+    val labelDetails: CompletionItemLabelDetails? = null,
+    /** What the client sorts by, in the place of the label. */
+    val sortText: String? = null,
 )
+
+@Serializable
+data class CompletionItemLabelDetails(val description: String? = null)
 
 object InsertTextFormat {
     const val SNIPPET = 2

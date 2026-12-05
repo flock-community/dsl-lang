@@ -137,6 +137,26 @@ class DslTest {
     }
 
     @Test
+    void aSchemaSaysWhichKeywordsAreRequired() {
+        Schema schema = new Schema(List.of("service"), List.of(
+                new Keyword("service", List.of("replicas", "routes"), "A service.", null, List.of("replicas")),
+                new Keyword("replicas"),
+                new Keyword("routes", List.of())));
+        assertTrue(Dsl.parse("service { replicas(3) }", schema).isValid());
+        DslProblem problem = Dsl.parse("service { routes { } }", schema).getProblems().get(0);
+        assertEquals("1:1: 'service' requires 'replicas' in its block", problem.toString());
+        assertEquals(DslProblem.MISSING_KEYWORD, problem.getCode());
+
+        Schema once = new Schema(List.of("service"), List.of(
+                new Keyword("service", List.of("replicas"), null, null, List.of("replicas"), List.of("replicas")),
+                new Keyword("replicas")));
+        assertTrue(Dsl.parse("service { replicas(3) }", once).isValid());
+        DslProblem repeated = Dsl.parse("service { replicas(3); replicas(4) }", once).getProblems().get(0);
+        assertEquals("1:24: 'replicas' may stand in 'service' only once", repeated.toString());
+        assertEquals(DslProblem.REPEATED_KEYWORD, repeated.getCode());
+    }
+
+    @Test
     void aFileIsCheckedAgainstASchema(@TempDir Path directory) throws IOException {
         Schema schema = new Schema(List.of("name"), List.of(new Keyword("name")));
         Path script = Files.writeString(directory.resolve("names.dsl"), "name(\"café\")\nnam(\"thé\")");

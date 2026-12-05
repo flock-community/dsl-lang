@@ -9,17 +9,23 @@ import community.flock.dsl.language.syntax.Script
 import community.flock.dsl.language.syntax.Token
 import community.flock.dsl.language.syntax.TokenKind
 
+/** A keyword that may be written at a place in a script. It is [required] when the block it is offered in requires it. */
+data class Suggestion(val keyword: Keyword, val required: Boolean) {
+    val name: String get() = keyword.name
+}
+
 /**
  * A keyword that fits at a place in a script. [snippet] is what to write for it, in the snippet syntax of the
  * language server protocol: the name with its parentheses and its block, as far as they are not there yet, with a
- * tab stop `$1`, `$2` for each argument and `$0` in the block.
+ * tab stop `$1`, `$2` for each argument and `$0` in the block. It is [required] when the block it is offered in
+ * requires it.
  */
-class Proposal(val keyword: Keyword, val snippet: String)
+class Proposal(val keyword: Keyword, val snippet: String, val required: Boolean = false)
 
 /**
  * The keywords of a [schema] that may be written at a place in a script: at the top of the file the root keywords,
  * and in a block those of the block of its keyword. There are none in arguments, strings and comments, which are
- * free, and none in the block of something the schema does not know.
+ * free, and none in the block of something the schema does not know. Each tells whether its block requires it.
  */
 class Completion(private val script: Script, private val schema: Schema) {
     /**
@@ -35,14 +41,14 @@ class Completion(private val script: Script, private val schema: Schema) {
      * block before a `{`.
      */
     fun proposals(offset: Int): List<Proposal> {
-        val keywords = at(offset).ifEmpty { return emptyList() }
+        val suggestions = at(offset).ifEmpty { return emptyList() }
         // What comes after the name that is written or changed at the cursor
         val word = script.tokens.firstOrNull { it.kind == TokenKind.Identifier && it.range.start <= offset && offset <= it.range.end }
         val next = script.tokens.firstOrNull { !it.kind.isComment && it !== word && it.range.start >= (word?.range?.end ?: offset) }
         // The arguments start on the line of the name; a block may start on the next
         val hasArguments = next?.kind == TokenKind.LeftParen && !next.lineBreakBefore
         val hasBlock = next?.kind == TokenKind.LeftBrace
-        return keywords.map { keyword ->
+        return suggestions.map { (keyword, required) ->
             val name = keyword.name.escaped()
             val block = if (keyword.block != null && !hasBlock) " {\n\t$0\n}" else ""
             val snippet = when {
@@ -52,7 +58,7 @@ class Completion(private val script: Script, private val schema: Schema) {
                 keyword.arguments.isEmpty() -> if (keyword.block != null) name + block else "$name()"
                 else -> name + keyword.arguments.mapIndexed { index, kind -> placeholder(index + 1, kind) }.joinToString(", ", "(", ")") + block
             }
-            Proposal(keyword, snippet)
+            Proposal(keyword, snippet, required)
         }
     }
 
@@ -65,13 +71,14 @@ class Completion(private val script: Script, private val schema: Schema) {
     /** In a snippet a `$`, a `}` and a `\` are written with a `\` before them. */
     private fun String.escaped(): String = replace(Regex("[\\\\$}]")) { "\\" + it.value }
 
-    fun at(offset: Int): List<Keyword> {
+    fun at(offset: Int): List<Suggestion> {
         if (script.tokens.any { it.isTextAround(offset) }) return emptyList()
         // After a dot comes a member, which is not a keyword
         val word = script.tokens.firstOrNull { it.kind == TokenKind.Identifier && it.range.start < offset && offset <= it.range.end }
         val before = script.tokens.lastOrNull { !it.kind.isComment && it.kind != TokenKind.EndOfFile && it.range.end <= (word?.range?.start ?: offset) }
         if (before?.kind == TokenKind.Dot) return emptyList()
-        return allowed(script.statements, schema.root, offset).orEmpty().mapNotNull { schema[it] }
+        val place = place(script.statements, Place(schema.root, emptyList()), offset) ?: return emptyList()
+        return place.allowed.mapNotNull { schema[it] }.map { Suggestion(it, it.name in place.required) }
     }
 
     /** Whether [offset] is in the text of a string or a comment. */
@@ -81,8 +88,11 @@ class Completion(private val script: Script, private val schema: Schema) {
         else -> false
     }
 
-    /** The names allowed at [offset] in [statements], of which [allowed] may stand; null when there are none. */
-    private fun allowed(statements: List<Expression>, allowed: List<String>?, offset: Int): List<String>? {
+    /** The names that may stand in a block or at the top of the file, and those of them that have to. */
+    private class Place(val allowed: List<String>, val required: List<String>)
+
+    /** The place of [offset] in [statements], which are those of the place [here]; null when no keyword can stand there. */
+    private fun place(statements: List<Expression>, here: Place?, offset: Int): Place? {
         for (statement in statements) {
             when (statement) {
                 is Call -> {
@@ -93,7 +103,8 @@ class Completion(private val script: Script, private val schema: Schema) {
                     val block = statement.lambda
                     // A block that is not closed yet runs on to wherever the cursor is
                     if (block != null && block.range.start < offset && (offset < block.range.end || !block.closed)) {
-                        return allowed(block.statements, schema[statement.name]?.block, offset)
+                        val keyword = schema[statement.name]
+                        return place(block.statements, keyword?.block?.let { Place(it, keyword.required) }, offset)
                     }
                 }
 
@@ -102,6 +113,6 @@ class Completion(private val script: Script, private val schema: Schema) {
                 else -> if (statement.range.start < offset && offset < statement.range.end) return null
             }
         }
-        return allowed
+        return here
     }
 }

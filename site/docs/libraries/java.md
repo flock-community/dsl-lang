@@ -114,7 +114,7 @@ import community.flock.dsl.language.schema.Schema;
 Schema schema = new Schema(List.of("service"), List.of(
     new Keyword("service", List.of("replicas", "routes"), "A service."),   // name, block, description
     new Keyword("replicas", null, null, List.of("number")),                // and arguments, for completion
-    new Keyword("routes", List.of("post")),
+    new Keyword("routes", List.of("post"), null, null, List.of("post")),   // and what the block requires
     new Keyword("post")));
 
 DslFile file = Dsl.parse(Path.of("services.dsl"), schema);
@@ -124,11 +124,12 @@ for (DslProblem problem : file.getProblems()) {
 ```
 
 - `Dsl.parse(text, schema)`, `Dsl.parse(path, schema)` and `Dsl.parse(path, charset, schema)` add to the problems
-  every statement that is not a keyword of the schema or that stands where the schema does not allow it. `isValid()`
-  and `requireValid()` go by all of them.
+  every statement that is not a keyword of the schema, that stands where the schema does not allow it or that
+  misses a keyword the schema requires in its block. A sixth argument of `Keyword` names the keywords its block
+  takes at most once. `isValid()` and `requireValid()` go by all of them.
 - `getCode()` of a problem tells what kind it is: `DslProblem.SYNTAX`, `UNKNOWN_KEYWORD`, `MISPLACED_KEYWORD`,
-  `UNEXPECTED_BLOCK` or `UNEXPECTED_STATEMENT`. `isSyntax()` is true for the first, which is the only one without a
-  schema.
+  `UNEXPECTED_BLOCK`, `UNEXPECTED_STATEMENT`, `MISSING_KEYWORD` or `REPEATED_KEYWORD`. `isSyntax()` is true for the
+  first, which is the only one without a schema.
 - What a keyword takes between its parentheses is free, with a schema too: that is for the application to check.
 - The library does not read the JSON file of a schema: it has no dependencies, so it has no JSON parser. An
   application makes the `Schema` in code, and can write the JSON for the editor from the same keywords.

@@ -11,6 +11,7 @@ import community.flock.dsl.language.syntax.LineIndex
 import community.flock.dsl.language.syntax.TextRange
 import community.flock.dsl.lsp.protocol.CompletionItem
 import community.flock.dsl.lsp.protocol.CompletionItemKind
+import community.flock.dsl.lsp.protocol.CompletionItemLabelDetails
 import community.flock.dsl.lsp.protocol.CompletionOptions
 import community.flock.dsl.lsp.protocol.CompletionParams
 import community.flock.dsl.lsp.protocol.DidChangeTextDocumentParams
@@ -251,8 +252,9 @@ class DslLanguageServer(read: (path: String) -> String? = ::readFile, private va
 
     private fun completion(params: CompletionParams): List<CompletionItem> {
         val document = documents[params.textDocument.uri]?.document ?: return emptyList()
-        return document.proposals(document.lines.offset(params.position.toLineColumn())).map { proposal ->
+        return document.proposals(document.lines.offset(params.position.toLineColumn())).mapIndexed { index, proposal ->
             val keyword = proposal.keyword
+            val required = proposal.required
             // A client without snippets cannot put the cursor between the parentheses, so it writes the name alone,
             // which is the label
             val snippet = proposal.snippet.takeIf { snippets && it != keyword.name }
@@ -263,6 +265,10 @@ class DslLanguageServer(read: (path: String) -> String? = ::readFile, private va
                 documentation = keyword.description,
                 insertText = snippet,
                 insertTextFormat = snippet?.let { InsertTextFormat.SNIPPET },
+                detail = if (required) REQUIRED else null,
+                labelDetails = if (required) CompletionItemLabelDetails(REQUIRED) else null,
+                // The required ones first, and then as the schema has them
+                sortText = (if (required) "0" else "1") + index.toString().padStart(4, '0'),
             )
         }
     }
@@ -374,6 +380,8 @@ class DslLanguageServer(read: (path: String) -> String? = ::readFile, private va
         notify("window/logMessage", encode(LogMessageParams.serializer(), LogMessageParams(type, message)))
 
     companion object {
+        private const val REQUIRED = "required"
+
         const val NAME = "dsl"
 
         private val documentSymbolsSerializer = kotlinx.serialization.builtins.ListSerializer(LspDocumentSymbol.serializer())

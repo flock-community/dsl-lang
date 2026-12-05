@@ -150,6 +150,43 @@ class SchemaTest {
     }
 
     @Test
+    fun completion_shows_the_keywords_a_block_requires_and_has_them_first() {
+        initialize()
+        files["/project/.dsl/byterails.json"] =
+            """{"root":["rules"],"keywords":{"rules":{"block":["pkg"]},"pkg":{"block":["flat","allow"],"required":["allow"]},"allow":{},"flat":{}}}"""
+        open("rules {\n    pkg(\"api\") {  }\n}")
+        val (flat, allow) = complete(1, 16)
+        assertEquals("allow", allow.getValue("label").jsonPrimitive.content)
+        assertEquals("required", allow.getValue("detail").jsonPrimitive.content)
+        assertEquals("required", allow.getValue("labelDetails").jsonObject.getValue("description").jsonPrimitive.content)
+        assertNull(flat["detail"])
+        assertNull(flat["labelDetails"])
+        assertTrue(allow.getValue("sortText").jsonPrimitive.content < flat.getValue("sortText").jsonPrimitive.content)
+    }
+
+    @Test
+    fun a_keyword_the_schema_requires_in_a_block_is_missed() {
+        initialize()
+        files["/project/.dsl/byterails.json"] =
+            """{"root":["rules"],"keywords":{"rules":{"block":["pkg"]},"pkg":{"block":["allow"],"required":["allow"]},"allow":{}}}"""
+        assertEquals(
+            listOf("2:4 missing-keyword: 'pkg' requires 'allow' in its block"),
+            open("rules {\n    pkg(\"api\") { allow(\"x\") }\n    pkg(\"web\") { }\n}"),
+        )
+    }
+
+    @Test
+    fun a_single_keyword_of_the_schema_is_an_error_the_second_time() {
+        initialize()
+        files["/project/.dsl/byterails.json"] =
+            """{"root":["rules"],"keywords":{"rules":{"block":["pkg"]},"pkg":{"block":["allow","flat"],"single":["flat"]},"allow":{},"flat":{}}}"""
+        assertEquals(
+            listOf("1:37 repeated-keyword: 'flat' may stand in 'pkg' only once"),
+            open("rules {\n    pkg(\"api\") { flat(); allow(\"x\"); flat() }\n    pkg(\"web\") { flat() }\n}"),
+        )
+    }
+
+    @Test
     fun a_schema_that_cannot_be_used_is_a_warning_and_the_script_is_not_checked() {
         initialize()
         val text = "// Rules\nanything { goes() }"
@@ -166,6 +203,12 @@ class SchemaTest {
         files["/project/.dsl/byterails.json"] = """{"root":["rules"],"keywords":{"rules":{"arguments":["text"]}}}"""
         assertEquals(
             listOf("0:0 schema: The schema /project/.dsl/byterails.json is not used: the arguments of 'rules' name 'text', which is not one of string, number, boolean, any"),
+            notify("textDocument/didSave", """{"textDocument":{"uri":"$uri"}}""").single().diagnostics,
+        )
+
+        files["/project/.dsl/byterails.json"] = """{"root":["rules"],"keywords":{"rules":{"block":["pkg"],"required":["allow"]},"pkg":{},"allow":{}}}"""
+        assertEquals(
+            listOf("0:0 schema: The schema /project/.dsl/byterails.json is not used: the required of 'rules' names 'allow', which is not in its block"),
             notify("textDocument/didSave", """{"textDocument":{"uri":"$uri"}}""").single().diagnostics,
         )
 

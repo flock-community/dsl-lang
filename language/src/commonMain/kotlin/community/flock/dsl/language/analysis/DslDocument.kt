@@ -1,6 +1,5 @@
 package community.flock.dsl.language.analysis
 
-import community.flock.dsl.language.schema.Keyword
 import community.flock.dsl.language.schema.Schema
 import community.flock.dsl.language.syntax.LineIndex
 import community.flock.dsl.language.syntax.Parser
@@ -18,8 +17,8 @@ class DslDocument(val text: String, val schema: Schema? = null) {
     val outline: List<OutlineSymbol> by lazy { Outline(script).symbols() }
     val folding: List<FoldingRegion> by lazy { Folding(script, lines).regions() }
 
-    /** The keywords of the schema that may be written at [offset]; none without a schema. */
-    fun completions(offset: Int): List<Keyword> = schema?.let { Completion(script, it).at(offset) }.orEmpty()
+    /** The keywords of the schema that may be written at [offset], and whether they are required there; none without a schema. */
+    fun completions(offset: Int): List<Suggestion> = schema?.let { Completion(script, it).at(offset) }.orEmpty()
 
     /** The same keywords, each with what to write for it: its parentheses and its block with it. */
     fun proposals(offset: Int): List<Proposal> = schema?.let { Completion(script, it).proposals(offset) }.orEmpty()

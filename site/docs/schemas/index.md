@@ -42,7 +42,13 @@ my-project/
   "keywords": {
     "byterails": { "block": ["kotlin", "pkg"] },
     "kotlin": { "description": "Allows what compiled Kotlin uses everywhere.", "arguments": [] },
-    "pkg": { "description": "A package, and what it may use.", "arguments": ["string"], "block": ["flat", "allow"] },
+    "pkg": {
+      "description": "A package, and what it may use.",
+      "arguments": ["string"],
+      "block": ["flat", "allow"],
+      "required": ["allow"],
+      "single": ["flat"]
+    },
     "flat": { "arguments": [] },
     "allow": { "arguments": ["string"] }
   }
@@ -54,6 +60,8 @@ my-project/
 | `root` | The keywords that may stand at the top of a script. |
 | `keywords` | Every keyword of the DSL, by name. |
 | `keywords.<name>.block` | The keywords that may stand in its block. A keyword without `block` takes no block. |
+| `keywords.<name>.required` | The keywords of `block` that have to stand in its block, at least once. |
+| `keywords.<name>.single` | The keywords of `block` that may stand in its block at most once. |
 | `keywords.<name>.arguments` | Of what kind each of its arguments is: `string`, `number`, `boolean` or `any`. `[]` when it takes none. Used when the keyword is [completed](#completion); a script is not checked against it. |
 | `keywords.<name>.description` | Shown with the keyword when it is completed. |
 
@@ -71,11 +79,25 @@ byterails {
         flat { }              // 'flat' does not take a block
         allow("org.slf4j", transitive = true)
     }
+    pkg("web") {              // 'pkg' requires 'allow' in its block
+        flat()
+        flat()                // 'flat' may stand in 'pkg' only once
+    }
 }
 ```
 
 What a keyword takes between its parentheses is free: any number of arguments, of any kind, named or not. A
-keyword means the same wherever it stands, and the schema does not say how often it may be used.
+keyword means the same wherever it stands. How often it may be used is free, unless the keyword of the block says
+otherwise:
+
+| | The keyword stands in the block |
+|---|---|
+| in `required` | at least once |
+| in `single` | at most once |
+| in both | exactly once |
+
+Only what stands directly in the block counts, not what is in a block inside it. A keyword that requires one and
+is written without a block misses it too.
 
 ## Completion
 
@@ -96,10 +118,13 @@ a name that is changed before its `(` stays a name.
 
 This needs an editor that says it has snippets, as VS Code does. In any other, completion writes the name alone.
 
+A keyword that the block requires is shown as `required`, and those come first in the list.
+
 ## A schema that cannot be used
 
-A schema that is not valid JSON, or that names a keyword that is not in `keywords` or a kind of argument that there
-is not, is a warning on the first line
+A schema that is not valid JSON, that names a keyword that is not in `keywords` or a kind of argument that there is
+not, or in which a `required` or `single` names one that is not in the `block` of that keyword, is a warning on the
+first line
 of the script, which is then checked for syntax errors only. A script without a schema is checked for syntax errors
 only too, without a warning.
 
