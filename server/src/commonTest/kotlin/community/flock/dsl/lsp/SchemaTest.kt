@@ -151,8 +151,12 @@ class SchemaTest {
         val registration = asked.getValue("params").jsonObject.getValue("registrations").jsonArray.single().jsonObject
         assertEquals("workspace/didChangeWatchedFiles", registration.getValue("method").jsonPrimitive.content)
         assertEquals(
-            "**/.dsl/*.json",
-            registration.getValue("registerOptions").jsonObject.getValue("watchers").jsonArray.single().jsonObject.getValue("globPattern").jsonPrimitive.content,
+            listOf(
+                "**/.dsl/*.json", "**/build/dsl/*.json", "**/target/dsl/*.json",
+                "**/package.json", "**/package-lock.json", "**/pnpm-lock.yaml", "**/yarn.lock",
+            ),
+            registration.getValue("registerOptions").jsonObject.getValue("watchers").jsonArray
+                .map { it.jsonObject.getValue("globPattern").jsonPrimitive.content },
         )
         // The answer of the client needs no answer
         sent.clear()
@@ -170,6 +174,82 @@ class SchemaTest {
         assertEquals(emptyList(), notify("workspace/didChangeWatchedFiles", change))
         files.clear()
         assertEquals(emptyList(), notify("workspace/didChangeWatchedFiles", change).single().diagnostics)
+    }
+
+    private val empty = """{"root":[],"keywords":{}}"""
+    private val wrong = listOf("0:0 unknown-keyword: Unknown keyword 'nope'. Allowed here: rules")
+
+    @Test
+    fun a_plugin_of_gradle_or_maven_writes_the_schema_in_the_build_folder() {
+        initialize()
+        files["/project/build/dsl/byterails.json"] = schema
+        assertEquals(wrong, open("nope()"))
+        files.clear()
+        files["/project/app/target/dsl/byterails.json"] = schema
+        assertEquals(wrong, open("nope()"))
+        // The nearest one, and Gradle before Maven in the same folder
+        files["/project/build/dsl/byterails.json"] = empty
+        files["/project/app/build/dsl/byterails.json"] = schema
+        files["/project/app/target/dsl/byterails.json"] = empty
+        assertEquals(wrong, open("nope()"))
+    }
+
+    @Test
+    fun a_schema_of_the_project_goes_before_one_that_is_written_or_installed() {
+        files["/project/.dsl/byterails.json"] = schema
+        files["/project/app/rules/build/dsl/byterails.json"] = empty
+        files["/project/app/package.json"] = """{"dependencies":{"tool":"1.0.0"}}"""
+        files["/project/app/node_modules/tool/.dsl/byterails.json"] = empty
+        initialize()
+        assertEquals(wrong, open("nope()"))
+    }
+
+    @Test
+    fun an_npm_package_the_project_depends_on_comes_with_the_schema() {
+        files["/project/app/package.json"] = """{"name":"app","dependencies":{"left-pad":"1.0.0"},"devDependencies":{"@flock/tool":"^2"}}"""
+        // Hoisted to the root, as in a workspace
+        files["/project/node_modules/@flock/tool/.dsl/byterails.json"] = schema
+        // A package that is installed and that the project does not depend on
+        files["/project/app/node_modules/stray/.dsl/byterails.json"] = empty
+        initialize()
+        assertEquals(wrong, open("nope()"))
+        // A build folder goes before a package, in the same folder
+        files["/project/app/build/dsl/byterails.json"] = empty
+        assertEquals(listOf("0:0 unknown-keyword: Unknown keyword 'nope'. Nothing is allowed here"), open("nope()"))
+    }
+
+    @Test
+    fun a_package_is_looked_for_as_node_does() {
+        files["/project/package.json"] = """{"dependencies":{"tool":"1.0.0"}}"""
+        files["/project/node_modules/tool/.dsl/byterails.json"] = empty
+        files["/project/app/package.json"] = """{"dependencies":{"tool":"2.0.0"}}"""
+        files["/project/app/node_modules/tool/.dsl/byterails.json"] = schema
+        initialize()
+        assertEquals(wrong, open("nope()"))
+    }
+
+    @Test
+    fun two_packages_with_a_schema_of_the_script_is_a_warning() {
+        files["/project/package.json"] = """{"dependencies":{"a":"1","b":"1","c":"1"}}"""
+        files["/project/node_modules/a/.dsl/byterails.json"] = schema
+        files["/project/node_modules/b/.dsl/byterails.json"] = schema
+        initialize()
+        assertEquals(
+            listOf(
+                "0:0 schema: The schema /project/node_modules/a/.dsl/byterails.json is not used: " +
+                    "/project/node_modules/b/.dsl/byterails.json is a schema of this script too; put the one to use in a .dsl folder of the project",
+            ),
+            open("nope()"),
+        )
+    }
+
+    @Test
+    fun a_package_json_that_cannot_be_read_has_no_packages() {
+        files["/project/app/package.json"] = "{ not json"
+        files["/project/package.json"] = """{"dependencies":{"../../etc":"1","tool":"1"},"devDependencies":[]}"""
+        files["/project/node_modules/tool/.dsl/byterails.json"] = schema
+        initialize()
+        assertEquals(wrong, open("nope()"))
     }
 
     @Test

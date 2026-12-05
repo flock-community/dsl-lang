@@ -5,6 +5,7 @@ import community.flock.dsl.language.schema.Schema
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
 
 /** The text of the file at [path], or null when there is no such file or it cannot be read. */
 internal expect fun readFile(path: String): String?
@@ -13,8 +14,17 @@ internal expect fun readFile(path: String): String?
 class SchemaSource(val path: String, val text: String, val schema: Schema?, val error: String?)
 
 /**
- * Finds the schema of a script. The schema of `byterails.dsl` is `.dsl/byterails.json`: in the `.dsl` folder next
- * to the script, or else in that of the nearest folder above it that has one.
+ * Finds the schema of a script. The schema of `byterails.dsl` is a `byterails.json`, in one of three places:
+ *
+ * 1. `.dsl/byterails.json`, the schema the project has of its own: in the `.dsl` folder next to the script, or else
+ *    in that of the nearest folder above it that has one.
+ * 2. `build/dsl/byterails.json` or `target/dsl/byterails.json`, where a plugin of Gradle or Maven writes the schema
+ *    of its DSL.
+ * 3. `node_modules/<package>/.dsl/byterails.json`, the schema an npm package comes with, for the packages that the
+ *    `package.json` of the project depends on.
+ *
+ * A schema of the project goes before the others, wherever it is above the script. The others are looked for in
+ * the folder of the script first and then in each folder above it, the build folders before the packages.
  *
  * ```json
  * {
@@ -40,13 +50,51 @@ class Schemas(private val read: (path: String) -> String?) {
     fun of(uri: String): SchemaSource? {
         val file = path(uri) ?: return null
         val name = file.substringAfterLast('/').substringBeforeLast('.').ifEmpty { return null }
-        var folder = file.substringBeforeLast('/', "")
-        while (true) {
+        val folders = generateSequence(file.substringBeforeLast('/', "")) { if ('/' in it) it.substringBeforeLast('/') else null }.toList()
+        for (folder in folders) {
             val path = "$folder/$SCHEMA_FOLDER/$name.json"
             read(path)?.let { return parse(path, it) }
-            if ('/' !in folder) return null
-            folder = folder.substringBeforeLast('/')
         }
+        folders.forEachIndexed { index, folder ->
+            for (path in BUILD_FOLDERS.map { "$folder/$it/$name.json" }) read(path)?.let { return parse(path, it) }
+            ofPackages(folder, folders.drop(index), name)?.let { return it }
+        }
+        return null
+    }
+
+    /**
+     * The schema that a package of the `package.json` in [folder] comes with. A package is in the `node_modules` of
+     * that folder or of a folder [above] it, as Node.js finds it. Two packages with a schema of this name is one
+     * too many: which of them is meant is not for the server to say.
+     */
+    private fun ofPackages(folder: String, above: List<String>, name: String): SchemaSource? {
+        val found = packages(read("$folder/package.json") ?: return null).mapNotNull { pkg ->
+            above.firstNotNullOfOrNull { modules ->
+                val path = "$modules/node_modules/$pkg/$SCHEMA_FOLDER/$name.json"
+                read(path)?.let { path to it }
+            }
+        }
+        val (path, text) = found.firstOrNull() ?: return null
+        if (found.size == 1) return parse(path, text)
+        val others = found.drop(1).joinToString(" and ") { it.first }
+        return SchemaSource(
+            path,
+            found.joinToString("\n") { it.second },
+            null,
+            "$others ${if (found.size == 2) "is a schema" else "are schemas"} of this script too; put the one to use in a $SCHEMA_FOLDER folder of the project",
+        )
+    }
+
+    /** The names of the packages a `package.json` depends on; none when it cannot be read. */
+    private fun packages(packageJson: String): List<String> {
+        val file = try {
+            json.parseToJsonElement(packageJson) as? JsonObject
+        } catch (e: SerializationException) {
+            null
+        } ?: return emptyList()
+        return DEPENDENCIES.flatMap { (file[it] as? JsonObject)?.keys.orEmpty() }.distinct()
+            // A name is a folder, or a scope and a folder: @scope/name
+            .filter { pkg -> pkg.split('/').let { parts -> parts.size <= 2 && parts.none { it.isEmpty() || it == "." || it == ".." || '\\' in it } } }
     }
 
     fun parse(path: String, text: String): SchemaSource {
@@ -69,6 +117,18 @@ class Schemas(private val read: (path: String) -> String?) {
 
     companion object {
         const val SCHEMA_FOLDER = ".dsl"
+
+        /** Where the plugins of Gradle and Maven write a schema, in the folder of a project. */
+        val BUILD_FOLDERS = listOf("build/dsl", "target/dsl")
+
+        private val DEPENDENCIES = listOf("dependencies", "devDependencies", "optionalDependencies", "peerDependencies")
+
+        /**
+         * What to watch to know that a schema changed. Editors do not watch `node_modules`, so for the schemas of
+         * packages it is the `package.json` and the lock files that tell.
+         */
+        val WATCHED = listOf("**/$SCHEMA_FOLDER/*.json") + BUILD_FOLDERS.map { "**/$it/*.json" } +
+            listOf("package.json", "package-lock.json", "pnpm-lock.yaml", "yarn.lock").map { "**/$it" }
 
         /** The path of a file: URI, with `/` between the folders: `/home/me/a.dsl`, `C:/Users/me/a.dsl`, `//server/share/a.dsl`. */
         fun path(uri: String): String? {

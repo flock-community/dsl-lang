@@ -177,10 +177,10 @@ class DslLanguageServer(read: (path: String) -> String? = ::readFile, private va
         publishDiagnostics(item.uri)
     }
 
-    /** Asks the client to tell when a schema changes, if it can: `.dsl/<name>.json` in any folder. */
+    /** Asks the client to tell when a schema changes, if it can: the files of [Schemas.WATCHED] in any folder. */
     private fun watchSchemas() {
         if (!watchesSchemas) return
-        val options = WatchedFilesRegistrationOptions(listOf(FileSystemWatcher("**/${Schemas.SCHEMA_FOLDER}/*.json")))
+        val options = WatchedFilesRegistrationOptions(Schemas.WATCHED.map { FileSystemWatcher(it) })
         val registration = Registration(
             id = "schemas",
             method = "workspace/didChangeWatchedFiles",
