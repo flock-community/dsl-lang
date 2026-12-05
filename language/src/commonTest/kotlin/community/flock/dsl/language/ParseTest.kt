@@ -43,6 +43,19 @@ class ParseTest {
     }
 
     @Test
+    fun a_statement_that_is_only_a_name_is_a_call_without_arguments() {
+        val file = parseDsl("rules {\n    kotlin\n    level(STRICT)\n}\nstrict")
+        assertTrue(file.isValid)
+        assertEquals(listOf("rules", "strict"), file.calls.map { it.name })
+        val kotlin = file.call("rules")!!.call("kotlin")!!
+        assertEquals(emptyList(), kotlin.arguments)
+        assertNull(kotlin.block)
+        assertEquals("kotlin", kotlin.source)
+        // A name that is an argument is a value
+        assertIs<DslName>(file.allCalls("level").single().argument(0))
+    }
+
+    @Test
     fun values() {
         val post = parseDsl(service).allCalls("post").single()
         assertEquals(listOf(null, "auth", "level"), post.arguments.map { it.name })

@@ -107,7 +107,7 @@ export interface DslNull extends DslNode {
   value: null;
 }
 
-/** A name on its own, such as a constant: `STRICT`. */
+/** A name as a value, such as a constant: `STRICT`. A statement that is only a name is a `DslCall`. */
 export interface DslName extends DslNode {
   kind: 'name';
   name: string;
@@ -125,7 +125,10 @@ export interface DslQualified extends DslNode {
   path: string | null;
 }
 
-/** A call: `name(arguments) { block }`, where the arguments or the block can be left out. */
+/**
+ * A call: `name(arguments) { block }`, where the arguments and the block can be left out: a statement that is only
+ * a name, such as `strict`, is a call without arguments.
+ */
 export interface DslCall extends DslNode {
   kind: 'call';
   /** The name of the function that is called. */

@@ -18,7 +18,10 @@ sealed interface Expression {
     val range: TextRange
 }
 
-/** `name(arguments) { lambda }`, where either the arguments or the lambda can be left out. */
+/**
+ * `name(arguments) { lambda }`, where the arguments and the lambda can be left out. With neither it is a statement
+ * that is only a name, such as `strict`; anywhere else a name on its own is a [NameReference].
+ */
 data class Call(
     val callee: Identifier,
     val arguments: ArgumentList?,
@@ -60,7 +63,7 @@ data class NumberLiteral(val token: Token) : Expression {
     override val range: TextRange get() = token.range
 }
 
-/** A name on its own, such as `true` or a constant. */
+/** A name on its own as a value, such as `true` or a constant. As a statement it is a [Call], but for `true`, `false` and `null`. */
 data class NameReference(val identifier: Identifier) : Expression {
     override val range: TextRange get() = identifier.range
 }

@@ -30,7 +30,7 @@ data class Highlight(val range: TextRange, val type: HighlightType)
  * Says what each part of a script is, for semantic highlighting. It goes by the shape of the script, not by the
  * names in it, so it works for any DSL:
  * - a call with a block, such as `rules { }` or `pkg("api") { }`, is a keyword: it gives the script its structure
- * - any other call, such as `allow("org.slf4j")` or `flat()`, is a function
+ * - any other call, such as `allow("org.slf4j")`, `flat()` or `flat` without its parentheses, is a function
  * - the name of a named argument is a parameter; `true`, `false` and `null` are keywords; any other name is a
  *   variable, or a property after a dot
  * - in a string that holds a dotted name, such as "org.slf4j.Logger", each part is a namespace, or a class when it

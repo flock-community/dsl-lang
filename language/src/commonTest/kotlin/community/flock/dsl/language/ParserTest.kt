@@ -44,6 +44,23 @@ class ParserTest {
     }
 
     @Test
+    fun a_statement_that_is_only_a_name_is_a_call_without_arguments() {
+        val script = Parser("rules {\n    kotlin\n    flat()\n}\nstrict; `true`\ntrue").parse()
+        assertEquals(emptyList(), script.errors)
+        val rules = assertIs<Call>(script.statements[0])
+        val kotlin = assertIs<Call>(rules.lambda!!.statements[0])
+        assertEquals("kotlin", kotlin.name)
+        assertNull(kotlin.arguments)
+        assertNull(kotlin.lambda)
+        assertEquals(kotlin.callee.range, kotlin.range)
+        assertTrue(assertIs<Call>(rules.lambda.statements[1]).arguments!!.arguments.isEmpty())
+        assertEquals("strict", assertIs<Call>(script.statements[1]).name)
+        // Between backticks true is a name like any other, and so a call; without them it is the literal
+        assertEquals("true", assertIs<Call>(script.statements[2]).name)
+        assertIs<NameReference>(script.statements[3])
+    }
+
+    @Test
     fun named_arguments_and_selections() {
         val script = Parser("layout(name = \"x\", strict = true)\nconfig.value").parse()
         assertEquals(emptyList(), script.errors)

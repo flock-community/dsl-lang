@@ -154,7 +154,7 @@ class DslNull internal constructor(
     override val source: String,
 ) : DslValue()
 
-/** A name on its own, such as a constant: `STRICT`. */
+/** A name as a value, such as a constant: `STRICT`. A statement that is only a name is a [DslCall]. */
 class DslName internal constructor(
     val name: String,
     override val range: DslRange,
@@ -185,7 +185,8 @@ class DslQualified internal constructor(
 }
 
 /**
- * A call: `name(arguments) { block }`, where the arguments or the block can be left out. Its [statements], and
+ * A call: `name(arguments) { block }`, where the arguments and the block can be left out: a statement that is only
+ * a name, such as `strict`, is a call without arguments. Its [statements], and
  * with them [calls] and the other functions of [DslContainer], are those of the [block]: empty without one.
  */
 class DslCall internal constructor(

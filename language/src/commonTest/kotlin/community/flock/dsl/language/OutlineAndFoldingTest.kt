@@ -45,6 +45,14 @@ class OutlineAndFoldingTest {
     }
 
     @Test
+    fun a_call_without_parentheses_is_in_the_outline_as_it_is_written() {
+        assertEquals(
+            "rules Module\n  kotlin Function\n  flat() Function\n",
+            DslDocument("rules {\n    kotlin\n    flat()\n}").outline.joinToString("") { it.render() },
+        )
+    }
+
+    @Test
     fun the_selection_of_a_package_is_its_name() {
         val api = DslDocument(text).outline.single().children[1]
         assertEquals("\"api\"", text.substring(api.selectionRange.start, api.selectionRange.end))

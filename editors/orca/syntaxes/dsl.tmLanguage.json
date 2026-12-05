@@ -2,7 +2,7 @@
   "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
   "name": "DSL",
   "scopeName": "source.dsl",
-  "comment": "Orca runs no language server, so this grammar does by pattern what the server does from the parsed file: a call with a block is a keyword, any other call a function, and a string with a dotted name is packages and classes. A call counts as one with a block when its argument list and the { are on the line of its name.",
+  "comment": "Orca runs no language server, so this grammar does by pattern what the server does from the parsed file: a call with a block is a keyword, any other call a function (also a name on a line of its own, which is a call without its parentheses), and a string with a dotted name is packages and classes. A call counts as one with a block when its argument list and the { are on the line of its name.",
   "patterns": [
     {
       "include": "#comments"
@@ -151,6 +151,15 @@
         {
           "name": "entity.name.function.dsl",
           "match": "(?<![\\p{L}\\p{Nd}_])[\\p{L}_][\\p{L}\\p{Nd}_]*(?=\\s*\\()"
+        },
+        {
+          "comment": "A call that leaves out its parentheses: a name that is all there is on its line, but for true, false and null. That also takes a name on a line of its own in an argument list for a call",
+          "match": "^\\s*(?!(?:true|false|null)(?![\\p{L}\\p{Nd}_]))([\\p{L}_][\\p{L}\\p{Nd}_]*)(?=\\s*(?:$|;|\\}|//|/\\*))",
+          "captures": {
+            "1": {
+              "name": "entity.name.function.dsl"
+            }
+          }
         }
       ]
     },
