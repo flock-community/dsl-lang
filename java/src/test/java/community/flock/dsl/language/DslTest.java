@@ -1,5 +1,8 @@
 package community.flock.dsl.language;
 
+import community.flock.dsl.language.schema.Keyword;
+import community.flock.dsl.language.schema.Schema;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
@@ -86,5 +89,58 @@ class DslTest {
         DslSyntaxException exception = assertThrows(DslSyntaxException.class, file::requireValid);
         assertEquals(file.getProblems(), exception.getProblems());
         assertTrue(exception.getMessage().startsWith("1:"));
+    }
+
+    @Test
+    void aSchemaSaysWhichKeywordsGoWhere() {
+        Schema schema = new Schema(List.of("service"), List.of(
+                new Keyword("service", List.of("replicas", "routes")),
+                new Keyword("replicas"),
+                new Keyword("routes", List.of("post"), "The routes of a service."),
+                new Keyword("post")));
+        assertTrue(Dsl.parse(SERVICE, schema).isValid());
+        assertEquals("The routes of a service.", schema.get("routes").getDescription());
+
+        DslFile file = Dsl.parse("""
+                service("orders") {
+                    replica(3)
+                    post("/orders")
+                    replicas(3) { }
+                    "text"
+                }
+                routes { }
+                service("payments"
+                """, schema);
+        assertEquals(
+                List.of(
+                        "2:5: Unknown keyword 'replica'. Allowed here: replicas, routes",
+                        "3:5: 'post' is not allowed in 'service'. Allowed here: replicas, routes",
+                        "4:17: 'replicas' does not take a block",
+                        "5:5: Expected a keyword. Allowed here: replicas, routes",
+                        "7:1: 'routes' is not allowed at the top of the file. Allowed here: service",
+                        "8:9: Missing ')' to end the arguments of the call"),
+                file.getProblems().stream().map(DslProblem::toString).toList());
+        assertEquals(
+                List.of(
+                        DslProblem.UNKNOWN_KEYWORD,
+                        DslProblem.MISPLACED_KEYWORD,
+                        DslProblem.UNEXPECTED_BLOCK,
+                        DslProblem.UNEXPECTED_STATEMENT,
+                        DslProblem.MISPLACED_KEYWORD,
+                        DslProblem.SYNTAX),
+                file.getProblems().stream().map(DslProblem::getCode).toList());
+        assertEquals(List.of(false, false, false, false, false, true), file.getProblems().stream().map(DslProblem::isSyntax).toList());
+        assertThrows(DslSyntaxException.class, file::requireValid);
+
+        // Without a schema, which functions there are is up to the DSL
+        assertTrue(Dsl.parse("anything { goes(\"here\") }").isValid());
+    }
+
+    @Test
+    void aFileIsCheckedAgainstASchema(@TempDir Path directory) throws IOException {
+        Schema schema = new Schema(List.of("name"), List.of(new Keyword("name")));
+        Path script = Files.writeString(directory.resolve("names.dsl"), "name(\"café\")\nnam(\"thé\")");
+        assertEquals("2:1: Unknown keyword 'nam'. Allowed here: name", Dsl.parse(script, schema).getProblems().get(0).toString());
+        assertEquals(1, Dsl.parse(script, StandardCharsets.UTF_8, schema).getProblems().size());
     }
 }

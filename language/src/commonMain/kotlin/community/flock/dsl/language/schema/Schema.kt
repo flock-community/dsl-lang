@@ -1,10 +1,12 @@
 package community.flock.dsl.language.schema
 
+import kotlin.jvm.JvmOverloads
+
 /**
  * A keyword of a DSL. [block] names the keywords that may stand in its block, and is null when the keyword takes
  * no block. What it takes as arguments is free.
  */
-data class Keyword(val name: String, val block: List<String>? = null, val description: String? = null)
+data class Keyword @JvmOverloads constructor(val name: String, val block: List<String>? = null, val description: String? = null)
 
 /**
  * What a DSL may say: its keywords, and where each may stand. [root] names the keywords at the top of a file.

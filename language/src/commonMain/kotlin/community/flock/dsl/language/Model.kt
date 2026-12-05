@@ -1,5 +1,7 @@
 package community.flock.dsl.language
 
+import community.flock.dsl.language.analysis.Checker
+
 /**
  * A place in the text of a script. [offset] counts from 0 in UTF-16 code units, as `String` does. [line] and
  * [column] count from 1, as a compiler prints them.
@@ -62,7 +64,10 @@ class DslFile internal constructor(
     override val statements: List<DslValue>,
     /** The comments, in the order of the script. They are not part of the statements. */
     val comments: List<DslComment>,
-    /** What is wrong with the script, in the order of the script. */
+    /**
+     * What is wrong with the script, in the order of the script: its syntax errors and, when it was parsed with a
+     * schema, the statements the schema does not allow.
+     */
     val problems: List<DslProblem>,
 ) : DslContainer {
     /** Whether the script has no errors. */
@@ -242,12 +247,37 @@ class DslComment internal constructor(
 
 enum class DslSeverity { ERROR, WARNING, INFORMATION, HINT }
 
-/** Something that is wrong with a script, such as a missing `)`, `}` or `"`. */
+/**
+ * Something that is wrong with a script: a syntax error, such as a missing `)`, `}` or `"`, or a statement that
+ * the schema the script was parsed with does not allow.
+ */
 class DslProblem internal constructor(
     val message: String,
     val severity: DslSeverity,
     val range: DslRange,
+    /** What kind of problem it is: [SYNTAX], or one of the others for a script that is parsed with a schema. */
+    val code: String,
 ) {
+    /** Whether it is a syntax error, and not something the schema does not allow. */
+    val isSyntax: Boolean get() = code == SYNTAX
+
+    companion object {
+        /** A syntax error. */
+        const val SYNTAX: String = Checker.SYNTAX
+
+        /** A statement that is not a keyword of the schema. */
+        const val UNKNOWN_KEYWORD: String = Checker.UNKNOWN_KEYWORD
+
+        /** A keyword where the schema does not allow it. */
+        const val MISPLACED_KEYWORD: String = Checker.MISPLACED_KEYWORD
+
+        /** A block after a keyword that takes none. */
+        const val UNEXPECTED_BLOCK: String = Checker.UNEXPECTED_BLOCK
+
+        /** A statement that is not a call or a name, such as a string, where the schema wants a keyword. */
+        const val UNEXPECTED_STATEMENT: String = Checker.UNEXPECTED_STATEMENT
+    }
+
     /** The place and the message, such as `3:14: Missing ')' to end the arguments of the call`. */
     override fun toString(): String = "${range.start}: $message"
 }
