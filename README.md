@@ -5,6 +5,8 @@
 
 # DSL language server
 
+**[dsl-lang.io](https://dsl-lang.io)** has the documentation.
+
 A language server for `.dsl` files: domain-specific languages, made of calls with
 arguments and trailing blocks. With the [libraries](#libraries) for Java and npm, an application reads such a file itself. The
 server is written in Kotlin Multiplatform, and gives an editor:
@@ -321,6 +323,8 @@ orca-plugin.json
 artwork/    The logo and the wordmark, in the black and yellow of Flock.; the readme shows the PNG copies of the wordmark. The extension's icons in editors/vscode/images are drawn from the same mark; the IntelliJ plugin takes its icons from both when it is built.
 samples/    example.dsl: the architecture rules of flock-workday, a DSL that the tests also use, and its schema in
             .dsl/example.json.
+site/       The documentation site, built with Docusaurus: `cd site && npm install && npm start`. A push to main
+            puts it on GitHub Pages.
 tools/      lsp-smoke-test.mjs: talks to any build of the server the way an editor does.
 ```
 
@@ -507,6 +511,9 @@ Every push to `main` and every pull request runs these jobs:
 - Build and test the IntelliJ plugin, check it with the plugin verifier of JetBrains against the oldest and the
   newest IDE it is for, and keep `dsl-intellij.zip` as an artifact.
 - Test the libraries: the Java library with the rest of the build, the npm package with `npm test`.
+- Build the documentation site in `site`, and keep it as the `github-pages` artifact. A push to `main` also
+  publishes it to GitHub Pages, at [dsl-lang.io](https://dsl-lang.io); for that, *Settings > Pages > Source* of the
+  repository has to be *GitHub Actions*.
 - Keep the builds of the server as artifacts (`dsl-lsp-linux`, `dsl-lsp-macos` and `dsl-lsp-windows`), and the jar
   and the npm package of the libraries (`dsl-lang`), so a pull request can be tried before it is released.
 

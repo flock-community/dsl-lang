@@ -1,0 +1,79 @@
+/* The black and yellow of Flock., as in artwork/: #f9e00a on #191d1d */
+
+@import url("https://fonts.googleapis.com/css2?family=Funnel+Display:wght@400..800&display=swap");
+
+:root {
+  --dsl-yellow: #f9e00a;
+  --dsl-black: #191d1d;
+
+  /* Yellow does not read on white: in the light theme the links are black, and yellow is what marks them */
+  --ifm-color-primary: #191d1d;
+  --ifm-color-primary-dark: #171a1a;
+  --ifm-color-primary-darker: #151919;
+  --ifm-color-primary-darkest: #121414;
+  --ifm-color-primary-light: #2b3232;
+  --ifm-color-primary-lighter: #353d3d;
+  --ifm-color-primary-lightest: #4a5555;
+  --ifm-heading-font-family: "Funnel Display", var(--ifm-font-family-base);
+  --ifm-heading-color: var(--dsl-black);
+  --ifm-footer-background-color: var(--dsl-black);
+  --ifm-code-font-size: 92%;
+  --docusaurus-highlighted-code-line-bg: rgba(249, 224, 10, 0.25);
+}
+
+[data-theme="dark"] {
+  --ifm-color-primary: #f9e00a;
+  --ifm-color-primary-dark: #e4cd06;
+  --ifm-color-primary-darker: #d7c105;
+  --ifm-color-primary-darkest: #b19f04;
+  --ifm-color-primary-light: #fae428;
+  --ifm-color-primary-lighter: #fae636;
+  --ifm-color-primary-lightest: #fbeb62;
+  --ifm-background-color: #191d1d;
+  --ifm-background-surface-color: #1f2424;
+  --ifm-navbar-background-color: #191d1d;
+  --ifm-heading-color: #ffffff;
+  --ifm-footer-background-color: #121515;
+  --docusaurus-highlighted-code-line-bg: rgba(249, 224, 10, 0.15);
+}
+
+.markdown a:not(.hash-link):not(.card) {
+  text-decoration-line: underline;
+  text-decoration-color: var(--dsl-yellow);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+}
+
+.navbar__title {
+  font-family: var(--ifm-heading-font-family);
+  font-size: 1.25rem;
+}
+
+/* The navigation: yellow marks where you are, also on white */
+[data-theme="light"] .navbar__link--active,
+[data-theme="light"] .menu__link--active:not(.menu__link--sublist),
+[data-theme="light"] .table-of-contents__link--active {
+  box-shadow: inset 0 -2px 0 var(--dsl-yellow);
+}
+
+.footer--dark {
+  --ifm-footer-background-color: #121515;
+  --ifm-footer-link-hover-color: var(--dsl-yellow);
+}
+
+.button--primary {
+  --ifm-button-background-color: var(--dsl-yellow);
+  --ifm-button-border-color: var(--dsl-yellow);
+  --ifm-button-color: var(--dsl-black);
+}
+
+.button--primary:hover {
+  --ifm-button-background-color: #fae636;
+  --ifm-button-border-color: #fae636;
+  --ifm-button-color: var(--dsl-black);
+}
+
+table {
+  display: table;
+  width: 100%;
+}
