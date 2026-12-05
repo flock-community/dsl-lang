@@ -1,0 +1,8 @@
+{
+  // Not used to build the site: it is here for the editor and for `npm run typecheck`
+  "extends": "@docusaurus/tsconfig",
+  "compilerOptions": {
+    "baseUrl": "."
+  },
+  "exclude": [".docusaurus", "build"]
+}

@@ -1,0 +1,10 @@
+# Dependencies
+/node_modules
+
+# What `npm run build` and `npm start` write
+/build
+.docusaurus
+.cache-loader
+
+.DS_Store
+npm-debug.log*

@@ -4,7 +4,7 @@ name: Build
 # v{major}.{minor}.{patch} publishes the VS Code extension and the IntelliJ plugin, adds the builds of the
 # language server and the plugin to the release, and publishes the libraries to Maven Central and npm.
 # A release of main publishes that version; a release of another branch gets an RC version, of which only the
-# libraries are published.
+# libraries are published. A push to main also publishes the documentation site, in site/, to GitHub Pages.
 
 on:
   push:
@@ -202,6 +202,66 @@ jobs:
           path: editors/intellij/build/distributions/dsl-intellij.zip
           if-no-files-found: error
 
+  site:
+
+    runs-on: ubuntu-latest
+
+    # Reads where GitHub Pages serves the site
+    permissions:
+      contents: read
+      pages: read
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: site/package-lock.json
+      # Only for the build that is published: a pull request is built for the address in docusaurus.config.ts
+      - name: Ask GitHub Pages for the address of the site
+        id: pages
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/configure-pages@v5
+      - name: Build the site
+        working-directory: site
+        env:
+          SITE_URL: ${{ steps.pages.outputs.origin }}
+          SITE_BASE_PATH: ${{ steps.pages.outputs.base_path }}
+        run: |
+          npm ci
+          npm run typecheck
+          npm run build
+      # The artifact github-pages: what deploy-site publishes, and the site of a pull request to download
+      - name: Archive the site
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: site/build
+
+  # Puts the site on GitHub Pages after a push to main. It does not wait for the other jobs: the site is not built
+  # from what they test. Settings > Pages > Source of the repository has to be GitHub Actions.
+  deploy-site:
+
+    runs-on: ubuntu-latest
+
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+
+    needs:
+      - site
+
+    permissions:
+      pages: write
+      id-token: write
+
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
+      - name: Publish the site to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
+
   success:
 
     runs-on: ubuntu-latest
@@ -214,6 +274,7 @@ jobs:
       - windows-native-test
       - vscode
       - intellij
+      - site
 
     steps:
       - name: Check CI status
