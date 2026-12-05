@@ -4,6 +4,8 @@ import org.jetbrains.kotlin.gradle.targets.js.yarn.YarnRootExtension
 plugins {
     alias(libs.plugins.kotlin.multiplatform) apply false
     alias(libs.plugins.kotlin.serialization) apply false
+    alias(libs.plugins.kotlin.jvm) apply false
+    alias(libs.plugins.intellij.platform) apply false
 }
 
 // The tests on Node.js run in mocha, which the Kotlin plugin installs with yarn (kotlin-js-store/yarn.lock). The

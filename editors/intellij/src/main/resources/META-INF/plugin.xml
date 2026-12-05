@@ -1,0 +1,22 @@
+<idea-plugin>
+    <id>community.flock.dsl</id>
+    <name>dsl-lang</name>
+    <vendor url="https://github.com/flock-community/dsl-lang">Flock. Community</vendor>
+    <description><![CDATA[
+        <p>Highlighting, syntax errors, an outline and folding for <code>.dsl</code> files: domain-specific languages
+        written in the syntax of Kotlin, made of calls with arguments and trailing blocks.</p>
+        <p>The plugin comes with the <a href="https://github.com/flock-community/dsl-lang">dsl-lang language
+        server</a> and runs it on the Java runtime of the IDE, so there is nothing else to install. Everything the
+        IDE shows about a file comes from that server, the same one the VS Code extension uses.</p>
+    ]]></description>
+
+    <depends>com.intellij.modules.platform</depends>
+    <depends>com.intellij.modules.lsp</depends>
+    <depends>org.jetbrains.plugins.textmate</depends>
+
+    <extensions defaultExtensionNs="com.intellij">
+        <platform.lsp.integrationProvider implementation="community.flock.dsl.intellij.DslLspIntegrationProvider"/>
+        <fileIconProvider implementation="community.flock.dsl.intellij.DslFileIconProvider"/>
+        <textmate.bundleProvider implementation="community.flock.dsl.intellij.DslTextMateBundleProvider"/>
+    </extensions>
+</idea-plugin>

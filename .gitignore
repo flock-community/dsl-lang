@@ -4,6 +4,9 @@
 build/
 local.properties
 
+# IntelliJ plugin: the IDEs the build downloads to compile against
+.intellijPlatform/
+
 # IDEs
 .idea/
 *.iml

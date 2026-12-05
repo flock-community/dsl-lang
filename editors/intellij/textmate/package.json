@@ -1,0 +1,20 @@
+{
+  "name": "dsl",
+  "contributes": {
+    "languages": [
+      {
+        "id": "dsl",
+        "aliases": ["DSL", "dsl"],
+        "extensions": [".dsl"],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "dsl",
+        "scopeName": "source.dsl",
+        "path": "./syntaxes/dsl.tmLanguage.json"
+      }
+    ]
+  }
+}

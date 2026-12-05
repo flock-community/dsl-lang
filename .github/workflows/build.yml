@@ -1,7 +1,8 @@
 name: Build
 
 # The same setup as wirespec: every push and pull request is built and tested, and a GitHub release with a tag
-# v{major}.{minor}.{patch} publishes the VS Code extension and adds the builds of the language server to the release.
+# v{major}.{minor}.{patch} publishes the VS Code extension and adds the builds of the language server and the
+# IntelliJ plugin to the release.
 # A release of main publishes that version; a release of another branch gets an RC version, which is not published.
 
 on:
@@ -35,8 +36,9 @@ jobs:
           node-version: 22
       - name: Cache Kotlin/Native toolchain
         uses: ./.github/actions/konan-cache
+      # The IntelliJ plugin has a job of its own: it downloads the IDEs it is built and verified against
       - name: Build and test on the JVM, Node.js and Linux native
-        run: ./gradlew build
+        run: ./gradlew build -x :intellij:build
       - name: Smoke test the JVM, Node.js and Linux builds of the server
         run: |
           node tools/lsp-smoke-test.mjs -- java -jar server/build/libs/dsl-lsp.jar
@@ -154,6 +156,30 @@ jobs:
           name: dsl-vscode
           path: editors/vscode/dsl.vsix
 
+  intellij:
+
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up JDK
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+      - name: Build and test the IntelliJ plugin
+        run: ./gradlew :intellij:build
+      - name: Verify the plugin against the oldest and the newest IDE it is for
+        run: ./gradlew :intellij:verifyPlugin
+      - name: Archive the IntelliJ plugin
+        uses: actions/upload-artifact@v4
+        with:
+          name: dsl-intellij
+          path: editors/intellij/build/distributions/dsl-intellij.zip
+          if-no-files-found: error
+
   success:
 
     runs-on: ubuntu-latest
@@ -165,6 +191,7 @@ jobs:
       - macos-native-test
       - windows-native-test
       - vscode
+      - intellij
 
     steps:
       - name: Check CI status
@@ -236,6 +263,40 @@ jobs:
           npm ci
           npm version "$VERSION" --no-git-tag-version
           npm run vscode:publish
+
+  release-intellij:
+
+    runs-on: ubuntu-latest
+
+    # Like the server, only stable versions: releases/latest/download/dsl-intellij.zip has to give a build of main
+    if: ${{ !contains(needs.version.outputs.version, '-RC.') }}
+
+    needs:
+      - version
+
+    # Adds the plugin to the release
+    permissions:
+      contents: write
+
+    env:
+      VERSION: ${{needs.version.outputs.version}}
+
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up JDK
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+      - name: Build the IntelliJ plugin with the version of the release
+        run: ./gradlew :intellij:buildPlugin
+      - name: Add the IntelliJ plugin to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: gh release upload "$TAG" editors/intellij/build/distributions/dsl-intellij.zip --clobber --repo "$GITHUB_REPOSITORY"
 
   release-server:
 

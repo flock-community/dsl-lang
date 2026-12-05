@@ -99,7 +99,8 @@ node tools/lsp-smoke-test.mjs -- dsl-lsp
 language/   The DSL: lexer, parser, highlighting, checks, outline and folding. Common Kotlin without dependencies.
 server/     The language server protocol, also in common Kotlin (kotlinx.serialization for the JSON), and a small
             main per platform that connects it to stdin and stdout.
-editors/    The VS Code extension, and the grammar and language configuration of the Orca plugin.
+editors/    The VS Code extension, the IntelliJ plugin, and the grammar and language configuration of the Orca
+            plugin.
 orca-plugin.json
             The Orca plugin. Orca wants it at the root of the repository.
 artwork/    The logo and the wordmark. The extension's icons in editors/vscode/images are drawn from the same mark.
@@ -120,7 +121,8 @@ The server does not use lsp4j or any other JVM library, so the same code runs on
 
 All of them speak the protocol over stdin and stdout, and are the files of a release under another name.
 `./gradlew build` builds and tests everything this machine can
-build (Kotlin/Native builds the macOS executable on a Mac only).
+build (Kotlin/Native builds the macOS executable on a Mac only). That includes the IntelliJ plugin, for which Gradle
+downloads an IntelliJ IDEA of about 1.7 GB; `./gradlew build -x :intellij:build` leaves it out.
 
 ## Editors
 
@@ -177,10 +179,29 @@ new features only after an approved discussion in
 [Ideas](https://github.com/pingdotgg/t3code/discussions/categories/ideas). Until `.dsl` is added there, open the
 project in VS Code next to T3 Code.
 
-### IntelliJ IDEA
+### IntelliJ IDEA and other JetBrains IDEs (2026.1.4 and later)
 
-With the [LSP4IJ](https://plugins.jetbrains.com/plugin/23257-lsp4ij) plugin: in *Settings > Languages & Frameworks
-> Language Servers* add a server with the command `dsl-lsp`. Under *Mappings > File name patterns*, map `*.dsl` to
+The plugin comes with the JVM build of the server and runs it on the Java runtime of the IDE, so it needs nothing
+else installed. Every [release](https://github.com/flock-community/dsl-lang/releases) has it as `dsl-intellij.zip`:
+in *Settings > Plugins*, choose *Install Plugin from Disk...* under the gear icon. To build it yourself:
+
+```bash
+./gradlew :intellij:buildPlugin
+```
+
+That gives `editors/intellij/build/distributions/dsl-intellij.zip`. `./gradlew :intellij:runIde` starts an IntelliJ
+IDEA with the plugin, to try it without installing it.
+
+The plugin has no code that knows the DSL. It uses the LSP client of the IDE, which shows what the server answers:
+the semantic tokens as colors, the syntax errors, the outline in *Structure*, the breadcrumbs and the folding. Until
+the server answers, the grammar of the VS Code extension colors comments and strings; its language configuration
+gives the editor its brackets, quotes and comment actions. The colors are those of *Settings > Editor > Color Scheme
+> Language Defaults*.
+
+The LSP client is part of IntelliJ IDEA, WebStorm, PyCharm, GoLand, Rider and the other IDEs of JetBrains, but not of
+Android Studio or of an IDE built from the open source code. In those, install the server and the
+[LSP4IJ](https://plugins.jetbrains.com/plugin/23257-lsp4ij) plugin instead: in *Settings > Languages & Frameworks
+> Language Servers* add a server with the command `dsl-lsp`, and under *Mappings > File name patterns* map `*.dsl` to
 it.
 
 ### Neovim (0.11 and later)
@@ -226,6 +247,13 @@ semantic tokens, the outline and a syntax error through VS Code itself (on a mac
 cd editors/vscode && npm test
 ```
 
+The test of the IntelliJ plugin runs in an IntelliJ IDEA that Gradle downloads. It starts the server the way the
+plugin does, with the jar that comes with the plugin on the Java runtime of the IDE, and checks that it answers:
+
+```bash
+./gradlew :intellij:test
+```
+
 ## Releasing
 
 The pipeline in [`.github/workflows/build.yml`](.github/workflows/build.yml) is set up the same way as wirespec's.
@@ -234,10 +262,13 @@ Every push to `main` and every pull request runs these jobs:
 - Build and test on Linux (JVM, Node.js and Linux native), macOS and Windows.
 - Run the smoke test against each build of the server.
 - Test the VS Code extension in VS Code, and keep the `.vsix` as an artifact.
+- Build and test the IntelliJ plugin, check it with the plugin verifier of JetBrains against the oldest and the
+  newest IDE it is for, and keep `dsl-intellij.zip` as an artifact.
 - Keep the builds of the server as artifacts (`dsl-lsp-linux`, `dsl-lsp-macos` and `dsl-lsp-windows`), so a pull
   request can be tried before it is released.
 
-To release, create a GitHub release of `main` with a tag such as `v0.1.0`. Once the build passes, two jobs publish it:
+To release, create a GitHub release of `main` with a tag such as `v0.1.0`. Once the build passes, three jobs publish
+it:
 
 - `release-server` adds the builds of the server that this run tested to the release, with a `checksums.txt`. These
   are the files of [Install the language server](#install-the-language-server). The Linux arm64 executable is built
@@ -246,6 +277,10 @@ To release, create a GitHub release of `main` with a tag such as `v0.1.0`. Once 
   the version of the tag. It uses the `VSCODE_TOKEN` secret: a Marketplace token of a member of the `dsl-lang`
   publisher. The `name` in `package.json` has to be unique in the whole Marketplace, not only within the publisher:
   `dsl` and `dsl-lang` are taken by other extensions.
+
+- `release-intellij` builds the IntelliJ plugin with the version of the tag and adds it to the release as
+  `dsl-intellij.zip`. It is not published to the JetBrains Marketplace: that takes a vendor account there, a first
+  upload by hand and a token for the pipeline.
 
 Orca has no pipeline job: its plugin directory reads the tag itself. Before you create the release, set `version` in
 [`orca-plugin.json`](orca-plugin.json) to the version of the tag and merge that to `main`, so that the tagged commit

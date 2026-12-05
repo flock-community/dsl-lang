@@ -1,0 +1,6 @@
+<!-- dsl-lang: a D made of a stem and a closing brace, the block that ends every call -->
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="44 44 168 168">
+  <defs><linearGradient id="brace" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffc857"/><stop offset="1" stop-color="#ff6f91"/></linearGradient></defs>
+  <path d="M75 64H115Q147 64 147 96V102Q147 128 181 128Q147 128 147 154V160Q147 192 115 192H75" fill="none" stroke="url(#brace)" stroke-width="30" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M75 64V192" fill="none" stroke="#e8e6f7" stroke-width="30" stroke-linecap="round"/>
+</svg>

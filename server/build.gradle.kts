@@ -46,6 +46,11 @@ val jvmFatJar = tasks.register<Jar>("jvmFatJar") {
     duplicatesStrategy = DuplicatesStrategy.EXCLUDE
 }
 
+// The jar for the IntelliJ plugin, which runs it on the Java runtime of the IDE
+configurations.consumable("fatJar") {
+    outgoing.artifact(jvmFatJar)
+}
+
 // editors/vscode/server/dsl-lsp.js: the Node.js build of the server, which the VS Code extension runs
 val vscodeServer = tasks.register<Sync>("vscodeServer") {
     group = "build"
