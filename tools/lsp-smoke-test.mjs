@@ -9,7 +9,8 @@
 //
 // With --html it also writes the script as HTML, colored by the semantic tokens of the server.
 //
-// A script with a schema (.dsl/<name>.json in a folder above it, as samples/example.dsl has) must fit it: the test
+// A script with a schema (.dsl/<name>.json in a folder above it, as samples/example.dsl has, or one of a plugin or
+// an npm package) must fit it: the test
 // then also checks that the server reads the schema, by what it completes and by what it says of a wrong keyword.
 import { spawn } from 'node:child_process'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
@@ -119,14 +120,35 @@ const symbols = await request('textDocument/documentSymbol', { textDocument: { u
 const countSymbols = (list) => list.reduce((sum, symbol) => sum + 1 + countSymbols(symbol.children ?? []), 0)
 const folding = await request('textDocument/foldingRange', { textDocument: { uri } })
 
-// The schema of the script, found the way the server finds it
+// The schema of the script, found the way the server finds it: that of the project in a .dsl folder, or else the one
+// a plugin of Gradle or Maven wrote, or the one of an npm package the project depends on
 function findSchema() {
   const name = `${basename(file).replace(/\.[^.]*$/, '')}.json`
+  const folders = []
   for (let folder = dirname(file); ; folder = dirname(folder)) {
+    folders.push(folder)
+    if (dirname(folder) === folder) break
+  }
+  for (const folder of folders) {
     const candidate = join(folder, '.dsl', name)
     if (existsSync(candidate)) return candidate
-    if (dirname(folder) === folder) return undefined
   }
+  for (const [index, folder] of folders.entries()) {
+    for (const build of ['build/dsl', 'target/dsl']) {
+      const candidate = join(folder, build, name)
+      if (existsSync(candidate)) return candidate
+    }
+    if (!existsSync(join(folder, 'package.json'))) continue
+    const pkg = JSON.parse(readFileSync(join(folder, 'package.json'), 'utf8'))
+    const dependencies = ['dependencies', 'devDependencies', 'optionalDependencies', 'peerDependencies'].flatMap((key) => Object.keys(pkg[key] ?? {}))
+    for (const dependency of dependencies) {
+      for (const modules of folders.slice(index)) {
+        const candidate = join(modules, 'node_modules', dependency, '.dsl', name)
+        if (existsSync(candidate)) return candidate
+      }
+    }
+  }
+  return undefined
 }
 const schemaFile = findSchema()
 let completions = []

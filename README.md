@@ -37,10 +37,22 @@ The token types are the standard ones of the protocol (`keyword`, `function`, `n
 
 ## Schemas
 
-A schema says which keywords a DSL has and which of them go in the block of which. It is a JSON file in a `.dsl`
-folder, with the name of the scripts it is for: `.dsl/byterails.json` is the schema of every `byterails.dsl` in
-that folder and the folders under it. A project has its `.dsl` folder at the root; a script in a folder with a
-`.dsl` folder of its own uses the nearest one that has its schema.
+A schema says which keywords a DSL has and which of them go in the block of which. It is a JSON file with the name
+of the scripts it is for: `byterails.json` is the schema of every `byterails.dsl`. The server looks for it in three
+places:
+
+| Where | Whose schema it is |
+|---|---|
+| `.dsl/byterails.json` | The project's own. |
+| `build/dsl/byterails.json`, `target/dsl/byterails.json` | That of a tool, written by its plugin of Gradle or Maven. |
+| `node_modules/<package>/.dsl/byterails.json` | That of an npm package the project depends on. |
+
+A schema usually belongs to the tool that reads the scripts, and then the tool brings it: nothing of it is in the
+sources of the project. See [A schema that comes with a tool](#a-schema-that-comes-with-a-tool).
+
+A project that writes the schema itself has a `.dsl` folder at its root. Its schema is for every script of that name
+in that folder and the folders under it; a script in a folder with a `.dsl` folder of its own uses the nearest one
+that has its schema.
 
 ```
 my-project/
@@ -89,8 +101,45 @@ keyword means the same wherever it stands, and the schema does not say how often
 Completion offers the keywords that fit where the cursor is: those of `root` at the top of the script, those of
 `block` in a block. It inserts the name; the arguments and the block are yours to type.
 
-The server reads the schema when a script is opened, and again when the schema changes on disk, if the editor
-watches files for the server (VS Code does), or else when a script is saved. A schema that cannot be used, because
+### A schema that comes with a tool
+
+The server looks from the folder of the script upwards. A schema in a `.dsl` folder, in any folder above the
+script, goes before every other, so a project can always put its own in the place of the one a tool brings. When
+there is none, each folder from that of the script upwards is tried for:
+
+1. `build/dsl/<name>.json`, where a plugin of **Gradle** writes the schema of its DSL.
+2. `target/dsl/<name>.json`, where a plugin of **Maven** does.
+3. The schema of an **npm** package, when the folder has a `package.json`.
+
+```
+my-project/
+    build/dsl/byterails.json                  written by the Gradle plugin of byterails, or
+    target/dsl/byterails.json                 by its Maven plugin
+    package.json                              "devDependencies": { "some-tool": "^1.0.0" }
+    node_modules/some-tool/.dsl/sometool.json comes with the package
+    byterails.dsl
+    sometool.dsl
+```
+
+A plugin writes the schema when it runs, so a script is checked against it once the build has run, or once the IDE
+has imported it when the plugin writes at that moment. The build folder is not in version control, and after a
+`clean` the schema is back with the next build.
+
+An npm package puts its schemas in a `.dsl` folder at its root, and lists that folder in `files` if its
+`package.json` has that list. The server reads the `dependencies`, `devDependencies`, `optionalDependencies` and
+`peerDependencies` of the `package.json` and looks for each of those packages in `node_modules` as Node.js does: in
+the folder of the `package.json` and then in the folders above it, which is where a workspace installs them. So:
+
+- Only a package the project depends on itself is looked at, not what that package depends on.
+- When two packages have a schema of the same name, the script gets a warning that names both and is checked for
+  syntax errors only. A schema in a `.dsl` folder of the project says which one it is.
+- An install without `node_modules`, such as Yarn Plug'n'Play, is not read.
+
+### When a schema is read
+
+The server reads the schema when a script is opened, and again when a schema, a `package.json` or the lock file of
+npm, pnpm or Yarn changes on disk, if the editor watches files for the server (VS Code does), or else when a script
+is saved. A schema that cannot be used, because
 it is not valid JSON or because it names a keyword that is not in `keywords`, is a warning on the first line of the
 script, which is then checked for syntax errors only. A script without a schema is checked for syntax errors
 only too, without a warning.

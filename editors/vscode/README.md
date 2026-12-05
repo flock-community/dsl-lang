@@ -21,9 +21,10 @@ service("orders") {
     and every class is a class.
   - Strings, numbers, comments, named arguments, `true`, `false` and `null` have their own colors.
 - **Syntax errors**, such as a missing `)`, `}` or `"`.
-- **Checks against a schema** of the DSL, when the project has one. A schema is a JSON file that says which
+- **Checks against a schema** of the DSL, when there is one. A schema is a JSON file that says which
   keywords the DSL has and which of them go in the block of which: `.dsl/byterails.json` at the root of the project
-  is the schema of every `byterails.dsl` in it. A keyword the schema does not have, or one in a block where it does
+  is the schema of every `byterails.dsl` in it. A tool can bring the schema of its DSL instead: its plugin of Gradle
+  or Maven writes it to `build/dsl` or `target/dsl`, and an npm package has it in its own `.dsl` folder. A keyword the schema does not have, or one in a block where it does
   not belong, is an error. The [README of dsl-lang](https://github.com/flock-community/dsl-lang#schemas) shows how
   to write one.
 - **Completion** of the keywords that fit at the cursor, from the same schema.
