@@ -1,8 +1,8 @@
 name: Build
 
 # The same setup as wirespec: every push and pull request is built and tested, and a GitHub release with a tag
-# v{major}.{minor}.{patch} publishes the VS Code extension and adds the builds of the language server and the
-# IntelliJ plugin to the release.
+# v{major}.{minor}.{patch} publishes the VS Code extension and the IntelliJ plugin, and adds the builds of the
+# language server and the plugin to the release.
 # A release of main publishes that version; a release of another branch gets an RC version, which is not published.
 
 on:
@@ -297,6 +297,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.event.release.tag_name }}
         run: gh release upload "$TAG" editors/intellij/build/distributions/dsl-intellij.zip --clobber --repo "$GITHUB_REPOSITORY"
+      # The Marketplace takes an update of a plugin it knows: the first version is uploaded by hand
+      - name: Publish the IntelliJ plugin to the JetBrains Marketplace
+        env:
+          JETBRAINS_TOKEN: ${{ secrets.JETBRAINS_TOKEN }}
+        run: ./gradlew :intellij:publishPlugin
 
   release-server:
 

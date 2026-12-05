@@ -182,8 +182,9 @@ project in VS Code next to T3 Code.
 ### IntelliJ IDEA and other JetBrains IDEs (2026.1.4 and later)
 
 The plugin comes with the JVM build of the server and runs it on the Java runtime of the IDE, so it needs nothing
-else installed. Every [release](https://github.com/flock-community/dsl-lang/releases) has it as `dsl-intellij.zip`:
-in *Settings > Plugins*, choose *Install Plugin from Disk...* under the gear icon. To build it yourself:
+else installed. Install it from *Settings > Plugins > Marketplace*, where it is called dsl-lang. Every
+[release](https://github.com/flock-community/dsl-lang/releases) also has it as `dsl-intellij.zip`: in *Settings >
+Plugins*, choose *Install Plugin from Disk...* under the gear icon. To build it yourself:
 
 ```bash
 ./gradlew :intellij:buildPlugin
@@ -278,9 +279,13 @@ it:
   publisher. The `name` in `package.json` has to be unique in the whole Marketplace, not only within the publisher:
   `dsl` and `dsl-lang` are taken by other extensions.
 
-- `release-intellij` builds the IntelliJ plugin with the version of the tag and adds it to the release as
-  `dsl-intellij.zip`. It is not published to the JetBrains Marketplace: that takes a vendor account there, a first
-  upload by hand and a token for the pipeline.
+- `release-intellij` builds the IntelliJ plugin with the version of the tag, adds it to the release as
+  `dsl-intellij.zip` and publishes it to the JetBrains Marketplace as `community.flock.dsl`, shown as dsl-lang. It
+  uses the `JETBRAINS_TOKEN` secret: a token from the [JetBrains Hub](https://hub.jetbrains.com) of a member of the
+  vendor that owns the plugin. The pipeline can only update a plugin the Marketplace knows, so the first version is
+  uploaded by hand, once: build `dsl-intellij.zip` with `VERSION=0.1.0 ./gradlew :intellij:buildPlugin` and upload
+  it at [plugins.jetbrains.com/plugin/add](https://plugins.jetbrains.com/plugin/add). JetBrains reviews it before
+  it is listed. Until then this job fails at its last step, after the zip is added to the release.
 
 Orca has no pipeline job: its plugin directory reads the tag itself. Before you create the release, set `version` in
 [`orca-plugin.json`](orca-plugin.json) to the version of the tag and merge that to `main`, so that the tagged commit

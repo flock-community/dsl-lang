@@ -57,6 +57,10 @@ intellijPlatform {
             untilBuild = provider { null }
         }
     }
+    // ./gradlew :intellij:publishPlugin, which the release runs: a token of the vendor on the JetBrains Marketplace
+    publishing {
+        token = providers.environmentVariable("JETBRAINS_TOKEN")
+    }
     pluginVerification {
         ides {
             create("IU", libs.versions.intellij.idea.get())
