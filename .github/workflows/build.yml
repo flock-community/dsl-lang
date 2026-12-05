@@ -169,6 +169,11 @@ jobs:
           distribution: 'temurin'
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v6
+      # The job downloads and unpacks three IDEs, of some 5 GB each: more than a runner has free
+      - name: Free disk space for the IDEs
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h /
       - name: Build and test the IntelliJ plugin
         run: ./gradlew :intellij:build
       - name: Verify the plugin against the oldest and the newest IDE it is for
