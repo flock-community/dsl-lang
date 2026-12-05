@@ -1,3 +1,8 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="artwork/wordmark-dark.svg">
+  <img src="artwork/wordmark-light.svg" alt="dsl-lang" height="72">
+</picture>
+
 # DSL language server
 
 A language server for `.dsl` files: domain-specific languages written in the syntax of Kotlin, made of calls with
@@ -94,7 +99,10 @@ node tools/lsp-smoke-test.mjs -- dsl-lsp
 language/   The DSL: lexer, parser, highlighting, checks, outline and folding. Common Kotlin without dependencies.
 server/     The language server protocol, also in common Kotlin (kotlinx.serialization for the JSON), and a small
             main per platform that connects it to stdin and stdout.
-editors/    The VS Code extension.
+editors/    The VS Code extension, and the grammar and language configuration of the Orca plugin.
+orca-plugin.json
+            The Orca plugin. Orca wants it at the root of the repository.
+artwork/    The logo and the wordmark. The extension's icons in editors/vscode/images are drawn from the same mark.
 samples/    example.dsl: the architecture rules of flock-workday, a DSL that the tests also use.
 tools/      lsp-smoke-test.mjs: talks to any build of the server the way an editor does.
 ```
@@ -146,6 +154,28 @@ press F5. To run another build of the server, such as a native executable or the
   "dsl.server.command": ["dsl-lsp"]
 }
 ```
+
+### Orca (1.4.246 and later)
+
+The repository is also an [Orca plugin](https://github.com/stablyai/orca/blob/main/docs/reference/plugin-syntax.md):
+[`orca-plugin.json`](orca-plugin.json) gives Orca a TextMate grammar and a language configuration, both in
+`editors/orca/syntaxes`, for files that end in `.dsl`.
+
+```bash
+orca plugin install flock-community/dsl-lang
+```
+
+Orca plugins cannot start a language server, so the grammar does by pattern what the server does from the parsed
+file. The colors are the same, with one difference: a call is a keyword only when its arguments and the `{` are on
+the line of its name. Orca shows no syntax errors, and has no outline or folding from the server. To try a checkout
+without installing it, run `orca plugin dev load .`; `orca plugin validate .` checks the plugin.
+
+### T3 Code
+
+T3 Code has no plugins or extensions: the languages it highlights are part of the app, and its maintainers take
+new features only after an approved discussion in
+[Ideas](https://github.com/pingdotgg/t3code/discussions/categories/ideas). Until `.dsl` is added there, open the
+project in VS Code next to T3 Code.
 
 ### IntelliJ IDEA
 
@@ -217,8 +247,14 @@ To release, create a GitHub release of `main` with a tag such as `v0.1.0`. Once 
   publisher. The `name` in `package.json` has to be unique in the whole Marketplace, not only within the publisher:
   `dsl` and `dsl-lang` are taken by other extensions.
 
+Orca has no pipeline job: its plugin directory reads the tag itself. Before you create the release, set `version` in
+[`orca-plugin.json`](orca-plugin.json) to the version of the tag and merge that to `main`, so that the tagged commit
+has it. The repository needs the `orca-plugin` topic, once, to be listed at
+`https://orca.dev/plugins/flock-community/dsl-lang`.
+
 A release of another branch gets an RC version, such as `0.1.0-RC.1`. The pipeline tags it but does not publish it:
-the Marketplace takes no pre-release versions, and `releases/latest/download` has to give a build of `main`. The `package.json` of the extension keeps version `0.0.0`; the
+the Marketplace takes no pre-release versions, and `releases/latest/download` has to give a build of `main`. The
+`package.json` of the extension keeps version `0.0.0`; the
 release sets the real one.
 
 ## The DSL

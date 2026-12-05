@@ -1,0 +1,174 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "DSL",
+  "scopeName": "source.dsl",
+  "comment": "Orca runs no language server, so this grammar does by pattern what the server does from the parsed file: a call with a block is a keyword, any other call a function, and a string with a dotted name is packages and classes. A call counts as one with a block when its argument list and the { are on the line of its name.",
+  "patterns": [
+    {
+      "include": "#comments"
+    },
+    {
+      "include": "#strings"
+    },
+    {
+      "include": "#numbers"
+    },
+    {
+      "include": "#literals"
+    },
+    {
+      "include": "#parameters"
+    },
+    {
+      "include": "#calls"
+    },
+    {
+      "include": "#names"
+    }
+  ],
+  "repository": {
+    "comments": {
+      "patterns": [
+        {
+          "include": "#block-comment"
+        },
+        {
+          "name": "comment.line.double-slash.dsl",
+          "match": "//.*$"
+        }
+      ]
+    },
+    "block-comment": {
+      "name": "comment.block.dsl",
+      "begin": "/\\*",
+      "end": "\\*/",
+      "patterns": [
+        {
+          "include": "#block-comment"
+        }
+      ]
+    },
+    "strings": {
+      "patterns": [
+        {
+          "name": "string.quoted.triple.dsl",
+          "begin": "\"\"\"",
+          "end": "\"\"\""
+        },
+        {
+          "comment": "A dotted name such as \"org.slf4j.Logger\": a part with a capital first is a class, any other a package",
+          "begin": "\"(?=[\\p{L}_][\\p{L}\\p{Nd}_$]*(?:\\.[\\p{L}_][\\p{L}\\p{Nd}_$]*)+\")",
+          "end": "\"",
+          "beginCaptures": {
+            "0": {
+              "name": "string.quoted.double.dsl"
+            }
+          },
+          "endCaptures": {
+            "0": {
+              "name": "string.quoted.double.dsl"
+            }
+          },
+          "patterns": [
+            {
+              "name": "entity.name.type.class.dsl",
+              "match": "\\p{Lu}[\\p{L}\\p{Nd}_$]*"
+            },
+            {
+              "name": "entity.name.namespace.dsl",
+              "match": "[\\p{L}_][\\p{L}\\p{Nd}_$]*"
+            }
+          ]
+        },
+        {
+          "name": "string.quoted.double.dsl",
+          "begin": "\"",
+          "end": "\"|$",
+          "patterns": [
+            {
+              "name": "constant.character.escape.dsl",
+              "match": "\\\\."
+            },
+            {
+              "include": "#template"
+            }
+          ]
+        }
+      ]
+    },
+    "template": {
+      "name": "meta.template.expression.dsl",
+      "begin": "\\$\\{",
+      "end": "\\}|$",
+      "beginCaptures": {
+        "0": {
+          "name": "punctuation.definition.template-expression.begin.dsl"
+        }
+      },
+      "endCaptures": {
+        "0": {
+          "name": "punctuation.definition.template-expression.end.dsl"
+        }
+      },
+      "patterns": [
+        {
+          "include": "#strings"
+        },
+        {
+          "include": "#numbers"
+        },
+        {
+          "include": "#literals"
+        },
+        {
+          "include": "#calls"
+        },
+        {
+          "include": "#names"
+        }
+      ]
+    },
+    "numbers": {
+      "name": "constant.numeric.dsl",
+      "match": "(?<![\\p{L}\\p{Nd}_])\\d(?:[\\p{L}\\p{Nd}_]|\\.(?=\\d))*"
+    },
+    "literals": {
+      "name": "keyword.other.literal.dsl",
+      "match": "(?<![\\p{L}\\p{Nd}_.])(?:true|false|null)(?![\\p{L}\\p{Nd}_])"
+    },
+    "parameters": {
+      "comment": "The name of a named argument: a name before a single =",
+      "name": "variable.parameter.dsl",
+      "match": "(?<![\\p{L}\\p{Nd}_.])[\\p{L}_][\\p{L}\\p{Nd}_]*(?=\\s*=(?!=))"
+    },
+    "calls": {
+      "patterns": [
+        {
+          "comment": "A call with a block: name { or name(arguments) {",
+          "name": "keyword.control.dsl",
+          "match": "(?<![\\p{L}\\p{Nd}_])[\\p{L}_][\\p{L}\\p{Nd}_]*(?=\\s*(?:\\((?:[^()\\\"]|\"(?:[^\"\\\\]|\\\\.)*\"|\\((?:[^()\\\"]|\"(?:[^\"\\\\]|\\\\.)*\"|\\((?:[^()\\\"]|\"(?:[^\"\\\\]|\\\\.)*\")*\\))*\\))*\\)\\s*)?\\{)"
+        },
+        {
+          "name": "entity.name.function.dsl",
+          "match": "(?<![\\p{L}\\p{Nd}_])[\\p{L}_][\\p{L}\\p{Nd}_]*(?=\\s*\\()"
+        }
+      ]
+    },
+    "names": {
+      "patterns": [
+        {
+          "name": "variable.other.property.dsl",
+          "match": "(?<=\\.)[\\p{L}_][\\p{L}\\p{Nd}_]*"
+        },
+        {
+          "name": "variable.other.dsl",
+          "match": "(?<![\\p{L}\\p{Nd}_])[\\p{L}_][\\p{L}\\p{Nd}_]*"
+        },
+        {
+          "name": "variable.other.dsl",
+          "match": "`[^`]*`"
+        }
+      ]
+    }
+  }
+}
