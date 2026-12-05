@@ -56,10 +56,10 @@ my-project/
   "root": ["byterails"],
   "keywords": {
     "byterails": { "block": ["kotlin", "pkg"] },
-    "kotlin": { "description": "Allows what compiled Kotlin uses everywhere." },
-    "pkg": { "description": "A package, and what it may use.", "block": ["flat", "allow"] },
-    "flat": {},
-    "allow": {}
+    "kotlin": { "description": "Allows what compiled Kotlin uses everywhere.", "arguments": [] },
+    "pkg": { "description": "A package, and what it may use.", "arguments": ["string"], "block": ["flat", "allow"] },
+    "flat": { "arguments": [] },
+    "allow": { "arguments": ["string"] }
   }
 }
 ```
@@ -78,6 +78,8 @@ byterails {
 ```
 
 Ask for completion in a block, and the editor offers the keywords that fit there, each with its description.
+Choose `pkg` and it writes `pkg("") { }` with the cursor between the quotes, because the schema says in
+`arguments` that `pkg` takes a string.
 
 ## 4. Read the script in your tool
 

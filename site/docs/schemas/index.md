@@ -41,10 +41,16 @@ my-project/
   "root": ["byterails"],
   "keywords": {
     "byterails": { "block": ["kotlin", "pkg"] },
-    "kotlin": { "description": "Allows what compiled Kotlin uses everywhere." },
-    "pkg": { "description": "A package, and what it may use.", "block": ["flat", "allow"], "required": ["allow"], "single": ["flat"] },
-    "flat": {},
-    "allow": {}
+    "kotlin": { "description": "Allows what compiled Kotlin uses everywhere.", "arguments": [] },
+    "pkg": {
+      "description": "A package, and what it may use.",
+      "arguments": ["string"],
+      "block": ["flat", "allow"],
+      "required": ["allow"],
+      "single": ["flat"]
+    },
+    "flat": { "arguments": [] },
+    "allow": { "arguments": ["string"] }
   }
 }
 ```
@@ -56,6 +62,7 @@ my-project/
 | `keywords.<name>.block` | The keywords that may stand in its block. A keyword without `block` takes no block. |
 | `keywords.<name>.required` | The keywords of `block` that have to stand in its block, at least once. |
 | `keywords.<name>.single` | The keywords of `block` that may stand in its block at most once. |
+| `keywords.<name>.arguments` | Of what kind each of its arguments is: `string`, `number`, `boolean` or `any`. `[]` when it takes none. Used when the keyword is [completed](#completion); a script is not checked against it. |
 | `keywords.<name>.description` | Shown with the keyword when it is completed. |
 
 ## What is checked
@@ -95,13 +102,29 @@ is written without a block misses it too.
 ## Completion
 
 Completion offers the keywords that fit where the cursor is: those of `root` at the top of the script, those of
-`block` in a block. It inserts the name; the arguments and the block are yours to type. A keyword that the block requires is
-shown as `required`, and those come first in the list.
+`block` in a block. It writes the keyword with what belongs to it, and puts the cursor where you go on typing:
+
+| The keyword | `arguments` | What is written |
+|---|---|---|
+| Takes a string | `["string"]` | `allow("")`, with the cursor between the quotes |
+| Takes something else | `["number"]`, or no `arguments` | `replicas()`, with the cursor between the parentheses |
+| Takes nothing | `[]` | `flat()` |
+| Has a block | no `arguments`, or `[]` | `byterails {`, the cursor on a line of its own, and `}` |
+| Has arguments and a block | `["string"]` | `pkg("") {`, a line, and `}`: Tab takes the cursor from the quotes to the block |
+
+With more arguments, as in `["string", "boolean"]`, there is a place for each, with a comma between them, and Tab
+goes from one to the next; a `boolean` offers `true` and `false`. What the script already has is not written again:
+a name that is changed before its `(` stays a name.
+
+This needs an editor that says it has snippets, as VS Code does. In any other, completion writes the name alone.
+
+A keyword that the block requires is shown as `required`, and those come first in the list.
 
 ## A schema that cannot be used
 
-A schema that is not valid JSON, that names a keyword that is not in `keywords`, or in which a `required` or `single`
-names one that is not in the `block` of that keyword, is a warning on the first line
+A schema that is not valid JSON, that names a keyword that is not in `keywords` or a kind of argument that there is
+not, or in which a `required` or `single` names one that is not in the `block` of that keyword, is a warning on the
+first line
 of the script, which is then checked for syntax errors only. A script without a schema is checked for syntax errors
 only too, without a warning.
 

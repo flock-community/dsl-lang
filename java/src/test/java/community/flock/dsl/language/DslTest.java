@@ -139,7 +139,7 @@ class DslTest {
     @Test
     void aSchemaSaysWhichKeywordsAreRequired() {
         Schema schema = new Schema(List.of("service"), List.of(
-                new Keyword("service", List.of("replicas", "routes"), "A service.", List.of("replicas")),
+                new Keyword("service", List.of("replicas", "routes"), "A service.", null, List.of("replicas")),
                 new Keyword("replicas"),
                 new Keyword("routes", List.of())));
         assertTrue(Dsl.parse("service { replicas(3) }", schema).isValid());
@@ -148,7 +148,7 @@ class DslTest {
         assertEquals(DslProblem.MISSING_KEYWORD, problem.getCode());
 
         Schema once = new Schema(List.of("service"), List.of(
-                new Keyword("service", List.of("replicas"), null, List.of("replicas"), List.of("replicas")),
+                new Keyword("service", List.of("replicas"), null, null, List.of("replicas"), List.of("replicas")),
                 new Keyword("replicas")));
         assertTrue(Dsl.parse("service { replicas(3) }", once).isValid());
         DslProblem repeated = Dsl.parse("service { replicas(3); replicas(4) }", once).getProblems().get(0);

@@ -123,6 +123,8 @@ data class CompletionItem(
     val label: String,
     val kind: Int,
     val documentation: String? = null,
+    val insertText: String? = null,
+    val insertTextFormat: Int? = null,
     /** Shown next to the label. */
     val detail: String? = null,
     /** The same, for a client that shows this instead: since 3.17. */
@@ -133,6 +135,10 @@ data class CompletionItem(
 
 @Serializable
 data class CompletionItemLabelDetails(val description: String? = null)
+
+object InsertTextFormat {
+    const val SNIPPET = 2
+}
 
 object CompletionItemKind {
     const val FUNCTION = 3

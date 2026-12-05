@@ -31,7 +31,7 @@ class SchemaSource(val path: String, val text: String, val schema: Schema?, val 
  *   "root": ["byterails"],
  *   "keywords": {
  *     "byterails": { "block": ["pkg"] },
- *     "pkg": { "block": ["allow"], "required": ["allow"], "description": "A package and what it may use" },
+ *     "pkg": { "arguments": ["string"], "block": ["allow"], "required": ["allow"], "description": "A package and what it may use" },
  *     "allow": {}
  *   }
  * }
@@ -42,7 +42,13 @@ class Schemas(private val read: (path: String) -> String?) {
     private class SchemaFile(val root: List<String>, val keywords: Map<String, KeywordFile>)
 
     @Serializable
-    private class KeywordFile(val block: List<String>? = null, val description: String? = null, val required: List<String> = emptyList(), val single: List<String> = emptyList())
+    private class KeywordFile(
+        val block: List<String>? = null,
+        val description: String? = null,
+        val arguments: List<String>? = null,
+        val required: List<String> = emptyList(),
+        val single: List<String> = emptyList(),
+    )
 
     private val json = Json { ignoreUnknownKeys = true }
 
@@ -106,11 +112,17 @@ class Schemas(private val read: (path: String) -> String?) {
         } catch (e: IllegalArgumentException) {
             return SchemaSource(path, text, null, e.message?.lineSequence()?.firstOrNull()?.trim() ?: "it is not a schema")
         }
-        val schema = Schema(file.root, file.keywords.map { (name, keyword) -> Keyword(name, keyword.block, keyword.description, keyword.required, keyword.single) })
+        val schema = Schema(
+            file.root,
+            file.keywords.map { (name, keyword) -> Keyword(name, keyword.block, keyword.description, keyword.arguments, keyword.required, keyword.single) },
+        )
         val undefined = schema.undefined()
         if (undefined.isNotEmpty()) {
             val (where, name) = undefined.first()
             return SchemaSource(path, text, null, "$where names '$name', which is not in keywords")
+        }
+        schema.unknownArguments().firstOrNull()?.let { (name, kind) ->
+            return SchemaSource(path, text, null, "the arguments of '$name' name '$kind', which is not one of ${Keyword.ARGUMENTS.joinToString()}")
         }
         schema.outsideBlock().firstOrNull()?.let { (where, name) ->
             return SchemaSource(path, text, null, "the $where names '$name', which is not in its block")

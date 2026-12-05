@@ -3,33 +3,42 @@
   "keywords": {
     "byterails": {
       "description": "The architecture rules of the application.",
+      "arguments": [],
       "block": ["kotlin", "hexagonalSpring", "pkg", "slice"]
     },
     "kotlin": {
-      "description": "Allows what compiled Kotlin uses everywhere."
+      "description": "Allows what compiled Kotlin uses everywhere.",
+      "arguments": []
     },
     "hexagonalSpring": {
-      "description": "The layout of a slice: domain, application, and inbound and outbound adapters."
+      "description": "The layout of a slice: domain, application, and inbound and outbound adapters.",
+      "arguments": []
     },
     "slice": {
       "description": "What every slice gets on top of the layout.",
+      "arguments": [],
       "block": ["exported", "allow", "pkg"]
     },
     "pkg": {
       "description": "A package, and what it may use.",
+      "arguments": ["string"],
       "block": ["flat", "exclusive", "allow"]
     },
     "flat": {
-      "description": "The package has no packages of its own."
+      "description": "The package has no packages of its own.",
+      "arguments": []
     },
     "allow": {
-      "description": "A package or class this package may use."
+      "description": "A package or class this package may use.",
+      "arguments": ["string"]
     },
     "exclusive": {
-      "description": "A package or class only the packages that claim it may use."
+      "description": "A package or class only the packages that claim it may use.",
+      "arguments": ["string"]
     },
     "exported": {
-      "description": "A package of a slice that other slices may use."
+      "description": "A package of a slice that other slices may use.",
+      "arguments": ["string"]
     }
   }
 }

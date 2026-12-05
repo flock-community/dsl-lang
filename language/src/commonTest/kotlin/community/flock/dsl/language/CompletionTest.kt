@@ -1,14 +1,70 @@
 package community.flock.dsl.language
 
 import community.flock.dsl.language.analysis.DslDocument
+import community.flock.dsl.language.schema.Keyword
+import community.flock.dsl.language.schema.Schema
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class CompletionTest {
+    private val services = Schema(
+        root = listOf("service"),
+        keywords = listOf(
+            Keyword("service", block = listOf("replicas", "uses", "strict", "routes", "free", "group", "each"), arguments = listOf("string")),
+            Keyword("replicas", arguments = listOf("number")),
+            Keyword("uses", arguments = listOf("string")),
+            Keyword("strict", arguments = emptyList()),
+            Keyword("routes", block = listOf("post"), arguments = emptyList()),
+            Keyword("post", arguments = listOf("string", "boolean", "any")),
+            Keyword("free"),
+            Keyword("group", block = emptyList()),
+            Keyword("each", block = emptyList(), arguments = listOf("string")),
+        ),
+    )
+
     /** The names offered at the `|` in [text]. */
     private fun at(text: String): List<String> {
         val offset = text.indexOf('|')
         return DslDocument(text.removeRange(offset, offset + 1), rules).completions(offset).map { it.name }
+    }
+
+    /** What is written for the keyword [name] at the `|` in [text]. */
+    private fun snippet(name: String, text: String): String {
+        val offset = text.indexOf('|')
+        return DslDocument(text.removeRange(offset, offset + 1), services).proposals(offset).single { it.keyword.name == name }.snippet
+    }
+
+    @Test
+    fun a_keyword_is_written_with_its_parentheses_and_its_block() {
+        // A string gets its quotes, and the block its braces
+        assertEquals("service(\"$1\") {\n\t$0\n}", snippet("service", "|"))
+        assertEquals("routes {\n\t$0\n}", snippet("routes", "service(\"a\") { ro| }"))
+        assertEquals("replicas($1)", snippet("replicas", "service(\"a\") { | }"))
+        assertEquals("uses(\"$1\")", snippet("uses", "service(\"a\") { | }"))
+        assertEquals("strict()", snippet("strict", "service(\"a\") { | }"))
+        assertEquals("post(\"$1\", \${2|true,false|}, $3)", snippet("post", "service(\"a\") { routes { | } }"))
+        // Of free the schema does not say what it takes
+        assertEquals("free($1)", snippet("free", "service(\"a\") { | }"))
+        assertEquals("group {\n\t$0\n}", snippet("group", "service(\"a\") { | }"))
+        assertEquals("each(\"$1\") {\n\t$0\n}", snippet("each", "service(\"a\") { | }"))
+    }
+
+    @Test
+    fun what_is_there_already_is_not_written_again() {
+        assertEquals("service", snippet("service", "serv|(\"a\") { }"))
+        assertEquals("service", snippet("service", "|service(\"a\") { }"))
+        assertEquals("uses", snippet("uses", "service(\"a\") { us|(\"b\") }"))
+        assertEquals("service(\"$1\")", snippet("service", "serv| { }"))
+        assertEquals("routes", snippet("routes", "service(\"a\") {\n    rou|\n    {\n    }\n}"))
+        // The arguments of the next statement are not those of this one
+        assertEquals("uses(\"$1\")", snippet("uses", "service(\"a\") {\n    us|\n    uses(\"b\")\n}"))
+        assertEquals("uses(\"$1\")", snippet("uses", "service(\"a\") {\n    us| // (\n}"))
+    }
+
+    @Test
+    fun a_name_that_is_not_plain_is_escaped() {
+        val schema = Schema(listOf("a\$b}"), listOf(Keyword("a\$b}")))
+        assertEquals("a\\\$b\\}($1)", DslDocument("", schema).proposals(0).single().snippet)
     }
 
     @Test

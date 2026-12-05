@@ -19,4 +19,7 @@ class DslDocument(val text: String, val schema: Schema? = null) {
 
     /** The keywords of the schema that may be written at [offset], and whether they are required there; none without a schema. */
     fun completions(offset: Int): List<Suggestion> = schema?.let { Completion(script, it).at(offset) }.orEmpty()
+
+    /** The same keywords, each with what to write for it: its parentheses and its block with it. */
+    fun proposals(offset: Int): List<Proposal> = schema?.let { Completion(script, it).proposals(offset) }.orEmpty()
 }

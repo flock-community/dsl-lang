@@ -121,6 +121,35 @@ class SchemaTest {
     }
 
     @Test
+    fun completion_writes_the_parentheses_and_the_block_for_a_client_with_snippets() {
+        files["/project/.dsl/byterails.json"] =
+            """{"root":["rules"],"keywords":{"rules":{"block":["pkg","flat"]},"pkg":{"arguments":["string"],"block":[]},"flat":{"arguments":[]}}}"""
+        initialize("""{"textDocument":{"completion":{"completionItem":{"snippetSupport":true}}}}""")
+        open("rules {\n    \n    pk(\"api\") {  }\n}")
+        val (pkg, flat) = complete(1, 4)
+        assertEquals("pkg", pkg.getValue("label").jsonPrimitive.content)
+        assertEquals("pkg(\"$1\") {\n\t$0\n}", pkg.getValue("insertText").jsonPrimitive.content)
+        assertEquals(2, pkg.getValue("insertTextFormat").jsonPrimitive.int)
+        assertEquals("flat()", flat.getValue("insertText").jsonPrimitive.content)
+        // The name alone where the parentheses are there already
+        val changed = complete(2, 6).first()
+        assertEquals("pkg", changed.getValue("label").jsonPrimitive.content)
+        assertNull(changed["insertText"])
+        assertNull(changed["insertTextFormat"])
+    }
+
+    @Test
+    fun completion_writes_the_name_alone_for_a_client_without_snippets() {
+        files["/project/.dsl/byterails.json"] = """{"root":["rules"],"keywords":{"rules":{"arguments":["string"],"block":[]}}}"""
+        initialize()
+        open("")
+        val rules = complete(0, 0).single()
+        assertEquals("rules", rules.getValue("label").jsonPrimitive.content)
+        assertNull(rules["insertText"])
+        assertNull(rules["insertTextFormat"])
+    }
+
+    @Test
     fun completion_shows_the_keywords_a_block_requires_and_has_them_first() {
         initialize()
         files["/project/.dsl/byterails.json"] =
@@ -168,6 +197,12 @@ class SchemaTest {
         files["/project/.dsl/byterails.json"] = """{"root":["rules"],"keywords":{"rules":{"block":["pkgs"]}}}"""
         assertEquals(
             listOf("0:0 schema: The schema /project/.dsl/byterails.json is not used: the block of 'rules' names 'pkgs', which is not in keywords"),
+            notify("textDocument/didSave", """{"textDocument":{"uri":"$uri"}}""").single().diagnostics,
+        )
+
+        files["/project/.dsl/byterails.json"] = """{"root":["rules"],"keywords":{"rules":{"arguments":["text"]}}}"""
+        assertEquals(
+            listOf("0:0 schema: The schema /project/.dsl/byterails.json is not used: the arguments of 'rules' name 'text', which is not one of string, number, boolean, any"),
             notify("textDocument/didSave", """{"textDocument":{"uri":"$uri"}}""").single().diagnostics,
         )
 

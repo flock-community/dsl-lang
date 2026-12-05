@@ -15,11 +15,62 @@ data class Suggestion(val keyword: Keyword, val required: Boolean) {
 }
 
 /**
+ * A keyword that fits at a place in a script. [snippet] is what to write for it, in the snippet syntax of the
+ * language server protocol: the name with its parentheses and its block, as far as they are not there yet, with a
+ * tab stop `$1`, `$2` for each argument and `$0` in the block. It is [required] when the block it is offered in
+ * requires it.
+ */
+class Proposal(val keyword: Keyword, val snippet: String, val required: Boolean = false)
+
+/**
  * The keywords of a [schema] that may be written at a place in a script: at the top of the file the root keywords,
  * and in a block those of the block of its keyword. There are none in arguments, strings and comments, which are
  * free, and none in the block of something the schema does not know. Each tells whether its block requires it.
  */
 class Completion(private val script: Script, private val schema: Schema) {
+    /**
+     * The keywords that fit at [offset], each with what to write for it. A keyword gets its parentheses, with
+     * quotes for an argument that is a string, and its block:
+     *
+     * - `pkg("$1") {`, a line with `$0`, and `}` for a keyword with a string as argument and a block.
+     * - `allow($1)` for a keyword of which the schema does not say what it takes, and `flat()` for one that takes
+     *   nothing.
+     * - `routes {`, a line with `$0`, and `}` for a keyword with a block and no arguments.
+     *
+     * What the script already has after the name is not written again: nothing but the name before a `(`, and no
+     * block before a `{`.
+     */
+    fun proposals(offset: Int): List<Proposal> {
+        val suggestions = at(offset).ifEmpty { return emptyList() }
+        // What comes after the name that is written or changed at the cursor
+        val word = script.tokens.firstOrNull { it.kind == TokenKind.Identifier && it.range.start <= offset && offset <= it.range.end }
+        val next = script.tokens.firstOrNull { !it.kind.isComment && it !== word && it.range.start >= (word?.range?.end ?: offset) }
+        // The arguments start on the line of the name; a block may start on the next
+        val hasArguments = next?.kind == TokenKind.LeftParen && !next.lineBreakBefore
+        val hasBlock = next?.kind == TokenKind.LeftBrace
+        return suggestions.map { (keyword, required) ->
+            val name = keyword.name.escaped()
+            val block = if (keyword.block != null && !hasBlock) " {\n\t$0\n}" else ""
+            val snippet = when {
+                hasArguments -> name
+                // The parentheses of a keyword with a block are left out when it has nothing to put in them
+                keyword.arguments == null -> if (keyword.block != null) name + block else "$name($1)"
+                keyword.arguments.isEmpty() -> if (keyword.block != null) name + block else "$name()"
+                else -> name + keyword.arguments.mapIndexed { index, kind -> placeholder(index + 1, kind) }.joinToString(", ", "(", ")") + block
+            }
+            Proposal(keyword, snippet, required)
+        }
+    }
+
+    private fun placeholder(index: Int, kind: String): String = when (kind) {
+        Keyword.STRING -> "\"$$index\""
+        Keyword.BOOLEAN -> "\${$index|true,false|}"
+        else -> "$$index"
+    }
+
+    /** In a snippet a `$`, a `}` and a `\` are written with a `\` before them. */
+    private fun String.escaped(): String = replace(Regex("[\\\\$}]")) { "\\" + it.value }
+
     fun at(offset: Int): List<Suggestion> {
         if (script.tokens.any { it.isTextAround(offset) }) return emptyList()
         // After a dot comes a member, which is not a keyword

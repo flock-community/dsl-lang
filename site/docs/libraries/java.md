@@ -113,8 +113,8 @@ import community.flock.dsl.language.schema.Schema;
 
 Schema schema = new Schema(List.of("service"), List.of(
     new Keyword("service", List.of("replicas", "routes"), "A service."),   // name, block, description
-    new Keyword("replicas"),                                               // takes no block
-    new Keyword("routes", List.of("post"), "The routes.", List.of("post")), // and what the block requires
+    new Keyword("replicas", null, null, List.of("number")),                // and arguments, for completion
+    new Keyword("routes", List.of("post"), null, null, List.of("post")),   // and what the block requires
     new Keyword("post")));
 
 DslFile file = Dsl.parse(Path.of("services.dsl"), schema);
@@ -125,7 +125,7 @@ for (DslProblem problem : file.getProblems()) {
 
 - `Dsl.parse(text, schema)`, `Dsl.parse(path, schema)` and `Dsl.parse(path, charset, schema)` add to the problems
   every statement that is not a keyword of the schema, that stands where the schema does not allow it or that
-  misses a keyword the schema requires in its block. A fifth argument of `Keyword` names the keywords its block
+  misses a keyword the schema requires in its block. A sixth argument of `Keyword` names the keywords its block
   takes at most once. `isValid()` and `requireValid()` go by all of them.
 - `getCode()` of a problem tells what kind it is: `DslProblem.SYNTAX`, `UNKNOWN_KEYWORD`, `MISPLACED_KEYWORD`,
   `UNEXPECTED_BLOCK`, `UNEXPECTED_STATEMENT`, `MISSING_KEYWORD` or `REPEATED_KEYWORD`. `isSyntax()` is true for the
