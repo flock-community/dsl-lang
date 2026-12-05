@@ -423,7 +423,8 @@ the semantic tokens as colors, the syntax errors and those against a [schema](#s
 keywords, the outline in *Structure*, the breadcrumbs and the folding. Until
 the server answers, the grammar of the VS Code extension colors comments and strings; its language configuration
 gives the editor its brackets, quotes and comment actions. The colors are those of *Settings > Editor > Color Scheme
-> Language Defaults*.
+> Language Defaults*. A string is in one color, as in any other language in the IDE: the packages and classes of a
+dotted name in it are not colored apart.
 
 The LSP client is part of IntelliJ IDEA, WebStorm, PyCharm, GoLand, Rider and the other IDEs of JetBrains, but not of
 Android Studio or of an IDE built from the open source code. In those, install the server and the

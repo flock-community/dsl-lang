@@ -1,5 +1,6 @@
 package community.flock.dsl.intellij
 
+import com.intellij.openapi.editor.DefaultLanguageHighlighterColors
 import com.intellij.testFramework.LightVirtualFile
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import java.util.concurrent.TimeUnit
@@ -38,6 +39,14 @@ class DslPluginTest : BasePlatformTestCase() {
         listOf("package.json", "language-configuration.json", "syntaxes/dsl.tmLanguage.json").forEach {
             assertTrue("$it is missing in $bundle", bundle.resolve(it).isRegularFile())
         }
+    }
+
+    fun testAStringHasOneColor() {
+        val tokens = DslLspClientDescriptor(project).lspCustomization.semanticTokensCustomizer as DslSemanticTokensSupport
+        listOf("string", "namespace", "class").forEach {
+            assertSame(it, DefaultLanguageHighlighterColors.STRING, tokens.getTextAttributesKey(it, emptyList()))
+        }
+        assertNotSame(DefaultLanguageHighlighterColors.STRING, tokens.getTextAttributesKey("function", emptyList()))
     }
 
     fun testOnlyDslFilesAreForTheServerAndHaveTheIcon() {
