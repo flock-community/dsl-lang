@@ -35,8 +35,8 @@ A code block in the DSL takes `dsl` as its language. It is colored the way the l
 with the one difference of the [Orca plugin](../editors/orca.md): a call is a keyword only when its arguments and
 the `{` are on the line of its name.
 
-`DSL_LANG_VERSION` between double braces in a page is the version of the latest release, the one in
-`orca-plugin.json`.
+`DSL_LANG_VERSION` between double braces in a page is the version of the release the site is published
+for. The pipeline passes it as `VERSION`; a build without it shows `0.0.0-SNAPSHOT`.
 
 ## Build it
 
@@ -50,8 +50,10 @@ The build writes the site to `site/build`, and fails on a link to a page or a he
 ## How it is published
 
 The `site` job of the [pipeline](releasing.md) builds the site on every push and every pull request, and keeps it as
-the `github-pages` artifact. After a push to `main`, the `deploy-site` job puts that build on GitHub Pages, so a
-change to a page is live a few minutes after it is merged.
+the `github-pages` artifact. When a version of `main` is released, the `deploy-site` job puts that build on GitHub
+Pages, so a change to a page is live with the next release.
 
-The repository has to have *Settings > Pages > Source* set to *GitHub Actions*. The pipeline asks GitHub Pages for
+The repository has to have *Settings > Pages > Source* set to *GitHub Actions*, and the `github-pages` environment
+under *Settings > Environments* has to allow deployments from the tags `v*`: a release runs for its tag, not for
+`main`. The pipeline asks GitHub Pages for
 the address of the site and builds the site for it, so a custom domain is set there and nowhere else.

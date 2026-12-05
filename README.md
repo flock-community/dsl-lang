@@ -235,15 +235,18 @@ nothing else. With Maven:
 <dependency>
     <groupId>community.flock.dsl</groupId>
     <artifactId>dsl-lang</artifactId>
-    <version>0.0.6</version>
+    <version>VERSION</version>
 </dependency>
 ```
 
 With Gradle:
 
 ```kotlin
-implementation("community.flock.dsl:dsl-lang:0.0.6")
+implementation("community.flock.dsl:dsl-lang:VERSION")
 ```
+
+`VERSION` is the [latest release](https://github.com/flock-community/dsl-lang/releases/latest); the
+[documentation](https://dsl-lang.io/docs/libraries/java) has it filled in.
 
 ```java
 import community.flock.dsl.language.Dsl;
@@ -517,14 +520,13 @@ Every push to `main` and every pull request runs these jobs:
 - Build and test the IntelliJ plugin, check it with the plugin verifier of JetBrains against the oldest and the
   newest IDE it is for, and keep `dsl-intellij.zip` as an artifact.
 - Test the libraries: the Java library with the rest of the build, the npm package with `npm test`.
-- Build the documentation site in `site`, and keep it as the `github-pages` artifact. A push to `main` also
-  publishes it to GitHub Pages, at [dsl-lang.io](https://dsl-lang.io); for that, *Settings > Pages > Source* of the
-  repository has to be *GitHub Actions*.
+- Build the documentation site in `site`, and keep it as the `github-pages` artifact.
 - Keep the builds of the server as artifacts (`dsl-lsp-linux`, `dsl-lsp-macos` and `dsl-lsp-windows`), and the jar
   and the npm package of the libraries (`dsl-lang`), so a pull request can be tried before it is released.
 
-To release, create a GitHub release of `main` with a tag such as `v0.1.0`. Once the build passes, five jobs publish
-it:
+To release, create a GitHub release of `main` with a tag such as `v0.1.0`. The `version` job takes the version from
+the tag, and every build of the run gets it: nothing in the repository holds a version number, so there is none to
+change before a release. Once the build passes, six jobs publish it:
 
 - `release-server` adds the builds of the server that this run tested to the release, with a `checksums.txt`. These
   are the files of [Install the language server](#install-the-language-server). The Linux arm64 executable is built
@@ -538,9 +540,13 @@ it:
   `dsl-intellij.zip` and publishes it to the JetBrains Marketplace as `community.flock.dsl`, shown as dsl-lang. It
   uses the `JETBRAINS_TOKEN` secret, the same as wirespec: a Marketplace token of a member of the vendor that owns
   the plugin. The plugin is not signed. The pipeline can only update a plugin the Marketplace knows, so the first
-  version is uploaded by hand, once: build `dsl-intellij.zip` with `VERSION=0.1.0 ./gradlew :intellij:buildPlugin`
+  version is uploaded by hand, once: build `dsl-intellij.zip` with `./gradlew -Pversion=0.1.0 :intellij:buildPlugin`
   and upload it at [plugins.jetbrains.com/plugin/add](https://plugins.jetbrains.com/plugin/add). JetBrains reviews
   it before it is listed. Until then this job fails at its last step, after the zip is added to the release.
+- `deploy-site` publishes the documentation site, which shows the version of the release, to GitHub Pages, at
+  [dsl-lang.io](https://dsl-lang.io). The site is published by a release only, not by a push to `main`. For that,
+  *Settings > Pages > Source* of the repository has to be *GitHub Actions*, and the `github-pages` environment
+  under *Settings > Environments* has to allow deployments from the tags `v*`.
 - `release-maven-central` publishes the Java library as `community.flock.dsl:dsl-lang`, signed, and releases it without
   a manual step in the Central Portal. It uses four secrets, the same as wirespec: `SONATYPE_USERNAME` and
   `SONATYPE_PASSWORD`, a user token of [central.sonatype.com](https://central.sonatype.com) of an account that may
@@ -554,17 +560,18 @@ it:
   `npm`, `npm version 0.0.1 --no-git-tag-version`, `npm login` and `npm publish --access public`. Do not commit
   the version: `package.json` keeps `0.0.0`.
 
-Orca has no pipeline job: its plugin directory reads the tag itself. Before you create the release, set `version` in
-[`orca-plugin.json`](orca-plugin.json) to the version of the tag and merge that to `main`, so that the tagged commit
-has it. The repository needs the `orca-plugin` topic, once, to be listed at
+Orca is the one exception: it has no pipeline job, as its plugin directory reads
+[`orca-plugin.json`](orca-plugin.json) from the tagged commit itself. For Orca to list a release under its own
+version, set `version` in that file to the version of the tag and merge that to `main` before you create the
+release; the `version` job warns when the two differ. The repository needs the `orca-plugin` topic, once, to be listed at
 `https://orca.dev/plugins/flock-community/dsl-lang`.
 
 A release of another branch gets an RC version, such as `0.1.0-RC.1`. The pipeline tags it and publishes the libraries
 only: an application asks for a library by its version, and on npm an RC gets the tag `rc`, so `npm install
 @flock/dsl-lang` keeps giving the latest release of `main`. The extension, the plugin and the server are not published: the
 Marketplaces take stable versions, and `releases/latest/download` has to give a build of `main`. The
-`package.json` of the extension and of the npm package keep version `0.0.0`, and the Gradle build
-`0.0.0-SNAPSHOT`; the release sets the real one.
+`package.json` of the extension and of the npm package keep version `0.0.0`, and a build that is not a release is
+`0.0.0-SNAPSHOT`: the server reports that version, and the site shows it.
 
 ## The DSL
 
