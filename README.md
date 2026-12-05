@@ -1,6 +1,6 @@
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="artwork/wordmark-dark.svg">
-  <img src="artwork/wordmark-light.svg" alt="dsl-lang" height="72">
+  <source media="(prefers-color-scheme: dark)" srcset="artwork/wordmark-dark.png">
+  <img src="artwork/wordmark-light.png" alt="dsl-lang" height="72">
 </picture>
 
 # DSL language server
@@ -13,8 +13,10 @@ arguments and trailing blocks. It is written in Kotlin Multiplatform, and gives 
   - Any other call is a function.
   - In a string with a dotted name, every package is a namespace and every class is a class.
   - Strings, numbers, comments, named arguments, `true`, `false` and `null` have their own colors.
-- **Syntax errors**, such as a missing `)`, `}` or `"`. Which functions a DSL has and what they take is up to the
-  DSL, so the server does not check that.
+- **Syntax errors**, such as a missing `)`, `}` or `"`.
+- **Checks against a schema** of the DSL, when the project has one: a keyword the schema does not have, or one in a
+  block where it does not belong, is an error. See [Schemas](#schemas).
+- **Completion** of the keywords that fit at the cursor, from the same schema.
 - **An outline** of the calls and their blocks, also used for breadcrumbs. A call with one string argument, such as
   `pkg("api") { }`, is shown by that string.
 - **Folding** of blocks, argument lists and comments.
@@ -32,6 +34,69 @@ service("orders") {                           keyword, "orders" a string
 
 The token types are the standard ones of the protocol (`keyword`, `function`, `namespace`, `class`, `string`,
 `comment`, ...), so every theme colors them.
+
+## Schemas
+
+A schema says which keywords a DSL has and which of them go in the block of which. It is a JSON file in a `.dsl`
+folder, with the name of the scripts it is for: `.dsl/byterails.json` is the schema of every `byterails.dsl` in
+that folder and the folders under it. A project has its `.dsl` folder at the root; a script in a folder with a
+`.dsl` folder of its own uses the nearest one that has its schema.
+
+```
+my-project/
+    .dsl/
+        byterails.json        the schema
+    app/
+        byterails.dsl         checked against it
+```
+
+```json
+{
+  "root": ["byterails"],
+  "keywords": {
+    "byterails": { "block": ["kotlin", "pkg"] },
+    "kotlin": { "description": "Allows what compiled Kotlin uses everywhere." },
+    "pkg": { "description": "A package, and what it may use.", "block": ["flat", "allow"] },
+    "flat": {},
+    "allow": {}
+  }
+}
+```
+
+- `root`: the keywords that may stand at the top of a script.
+- `keywords`: every keyword of the DSL, by name.
+  - `block`: the keywords that may stand in its block. A keyword without `block` takes no block.
+  - `description`: shown with the keyword when it is completed.
+
+A script with a schema is a whitelist. Every statement, which is a call at the top of the script or in a block, has
+to be a keyword of the schema, in a place where the schema allows it:
+
+```
+byterails {
+    kotlin()
+    package("api") { }        Unknown keyword 'package'. Allowed here: kotlin, pkg
+    allow("org.slf4j")        'allow' is not allowed in 'byterails'. Allowed here: kotlin, pkg
+    pkg("api") {
+        flat { }              'flat' does not take a block
+        allow("org.slf4j", transitive = true)
+    }
+}
+```
+
+What a keyword takes between its parentheses is free: any number of arguments, of any kind, named or not. A
+keyword means the same wherever it stands, and the schema does not say how often it may be used.
+
+Completion offers the keywords that fit where the cursor is: those of `root` at the top of the script, those of
+`block` in a block. It inserts the name; the arguments and the block are yours to type.
+
+The server reads the schema when a script is opened, and again when the schema changes on disk, if the editor
+watches files for the server (VS Code does), or else when a script is saved. A schema that cannot be used, because
+it is not valid JSON or because it names a keyword that is not in `keywords`, is a warning on the first line of the
+script, which is then checked for syntax errors only. A script without a schema is checked for syntax errors
+only too, without a warning.
+
+[`samples/.dsl/example.json`](samples/.dsl/example.json) is the schema of
+[`samples/example.dsl`](samples/example.dsl).
 
 ## Install the language server
 
@@ -85,7 +150,7 @@ node dsl-lsp.js
 
 Started in a terminal, it waits for a message from an editor and prints nothing; Ctrl+C stops it. To see that it
 works without an editor, let the smoke test of this repository talk to it. It opens `samples/example.dsl` and checks
-the highlighting, the outline, the folding and the syntax errors the server answers with:
+the highlighting, the outline, the folding, the syntax errors and what the server makes of the schema of the sample:
 
 ```bash
 node tools/lsp-smoke-test.mjs -- dsl-lsp
@@ -96,15 +161,18 @@ node tools/lsp-smoke-test.mjs -- dsl-lsp
 ## How it is built
 
 ```
-language/   The DSL: lexer, parser, highlighting, checks, outline and folding. Common Kotlin without dependencies.
-server/     The language server protocol, also in common Kotlin (kotlinx.serialization for the JSON), and a small
-            main per platform that connects it to stdin and stdout.
+language/   The DSL: lexer, parser, highlighting, checks, completion, outline and folding. Common Kotlin without
+            dependencies.
+server/     The language server protocol and the reading of schemas, also in common Kotlin (kotlinx.serialization
+            for the JSON), and per platform a small main that connects it to stdin and stdout, and the reading of
+            a file.
 editors/    The VS Code extension, the IntelliJ plugin, and the grammar and language configuration of the Orca
             plugin.
 orca-plugin.json
             The Orca plugin. Orca wants it at the root of the repository.
-artwork/    The logo and the wordmark. The extension's icons in editors/vscode/images are drawn from the same mark.
-samples/    example.dsl: the architecture rules of flock-workday, a DSL that the tests also use.
+artwork/    The logo and the wordmark, in the black and yellow of Flock.; the readme shows the PNG copies of the wordmark. The extension's icons in editors/vscode/images are drawn from the same mark; the IntelliJ plugin takes its icons from both when it is built.
+samples/    example.dsl: the architecture rules of flock-workday, a DSL that the tests also use, and its schema in
+            .dsl/example.json.
 tools/      lsp-smoke-test.mjs: talks to any build of the server the way an editor does.
 ```
 
@@ -168,7 +236,7 @@ orca plugin install flock-community/dsl-lang
 ```
 
 Orca plugins cannot start a language server, so the grammar does by pattern what the server does from the parsed
-file. The colors are the same, with one difference: a call is a keyword only when its arguments and the `{` are on
+file, and Orca does not check a script against its schema or complete its keywords. The colors are the same, with one difference: a call is a keyword only when its arguments and the `{` are on
 the line of its name. Orca shows no syntax errors, and has no outline or folding from the server. To try a checkout
 without installing it, run `orca plugin dev load .`; `orca plugin validate .` checks the plugin.
 
@@ -194,7 +262,8 @@ That gives `editors/intellij/build/distributions/dsl-intellij.zip`. `./gradlew :
 IDEA with the plugin, to try it without installing it.
 
 The plugin has no code that knows the DSL. It uses the LSP client of the IDE, which shows what the server answers:
-the semantic tokens as colors, the syntax errors, the outline in *Structure*, the breadcrumbs and the folding. Until
+the semantic tokens as colors, the syntax errors and those against a [schema](#schemas), the completion of its
+keywords, the outline in *Structure*, the breadcrumbs and the folding. Until
 the server answers, the grammar of the VS Code extension colors comments and strings; its language configuration
 gives the editor its brackets, quotes and comment actions. The colors are those of *Settings > Editor > Color Scheme
 > Language Defaults*.
@@ -232,9 +301,10 @@ semantic tokens: the server is what highlights the file.
 ```
 
 This runs the tests in `language/src/commonTest` and `server/src/commonTest` on the JVM, on Node.js and natively.
-They include `samples/example.dsl`, which must parse without a single problem.
+They include `samples/example.dsl`, which must parse without a single problem and fit its schema.
 
-The smoke test starts a build of the server, opens a script and checks the answers. It runs against the jar, the
+The smoke test starts a build of the server, opens a script and checks the answers. A script with a schema must fit
+it, and the test then also asks for a completion and adds a keyword the schema does not have. It runs against the jar, the
 Node.js script or a native executable. With `--html` it also writes the script colored by the semantic tokens.
 
 ```bash
@@ -242,7 +312,7 @@ node tools/lsp-smoke-test.mjs --html preview.html -- java -jar server/build/libs
 ```
 
 The VS Code test downloads VS Code, opens `editors/vscode/test/example.dsl` with the extension and checks the
-semantic tokens, the outline and a syntax error through VS Code itself (on a machine without a display, run it with `xvfb-run -a`):
+semantic tokens, the outline, a syntax error, and a completion and an error from its schema through VS Code itself (on a machine without a display, run it with `xvfb-run -a`):
 
 ```bash
 cd editors/vscode && npm test
@@ -305,4 +375,5 @@ dotted name (`a.b`) or another call. Comments are `//` and `/* */`, strings are 
 templates) or `"""..."""`. Statements are separated by a line break or `;`.
 
 Nothing in the server is about one DSL: it knows no function names, and highlights, outlines and checks any file in
-this syntax. `samples/example.dsl`, the architecture rules of a Maven build, is one such DSL.
+this syntax. What it knows of a DSL comes from the [schema](#schemas) of that DSL, if the project has one.
+`samples/example.dsl`, the architecture rules of a Maven build, is one such DSL.

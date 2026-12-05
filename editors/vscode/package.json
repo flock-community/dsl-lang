@@ -1,12 +1,12 @@
 {
   "name": "dsl-language",
   "displayName": "dsl-lang",
-  "description": "Highlighting, syntax errors, an outline and folding for .dsl files",
+  "description": "Highlighting, syntax errors, checks and completion from a schema, an outline and folding for .dsl files",
   "version": "0.0.0",
   "publisher": "dsl-lang",
   "icon": "images/icon.png",
   "galleryBanner": {
-    "color": "#14122e",
+    "color": "#191d1d",
     "theme": "dark"
   },
   "repository": {

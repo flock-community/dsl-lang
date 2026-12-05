@@ -8,10 +8,13 @@
 //   node tools/lsp-smoke-test.mjs -- server/build/bin/linuxX64/releaseExecutable/dsl-lsp.kexe
 //
 // With --html it also writes the script as HTML, colored by the semantic tokens of the server.
+//
+// A script with a schema (.dsl/<name>.json in a folder above it, as samples/example.dsl has) must fit it: the test
+// then also checks that the server reads the schema, by what it completes and by what it says of a wrong keyword.
 import { spawn } from 'node:child_process'
-import { readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { fileURLToPath, pathToFileURL } from 'node:url'
-import { resolve } from 'node:path'
+import { basename, dirname, join, resolve } from 'node:path'
 
 const args = process.argv.slice(2)
 const separator = args.indexOf('--')
@@ -116,6 +119,32 @@ const symbols = await request('textDocument/documentSymbol', { textDocument: { u
 const countSymbols = (list) => list.reduce((sum, symbol) => sum + 1 + countSymbols(symbol.children ?? []), 0)
 const folding = await request('textDocument/foldingRange', { textDocument: { uri } })
 
+// The schema of the script, found the way the server finds it
+function findSchema() {
+  const name = `${basename(file).replace(/\.[^.]*$/, '')}.json`
+  for (let folder = dirname(file); ; folder = dirname(folder)) {
+    const candidate = join(folder, '.dsl', name)
+    if (existsSync(candidate)) return candidate
+    if (dirname(folder) === folder) return undefined
+  }
+}
+const schemaFile = findSchema()
+let completions = []
+let wrong = []
+if (schemaFile) {
+  const schema = JSON.parse(readFileSync(schemaFile, 'utf8'))
+  // At the end of the file the root keywords fit
+  const end = { line: lines.length - 1, character: lines[lines.length - 1].length }
+  completions = (await request('textDocument/completion', { textDocument: { uri }, position: end })).map((item) => item.label)
+  if (completions.join() !== schema.root.join()) fail(`completion gave [${completions}], the root of ${schemaFile} is [${schema.root}]`)
+  // A keyword the schema does not have is an error
+  const published = received.length
+  const change = { range: { start: end, end }, text: '\nnotAKeywordOfThisSchema()' }
+  send({ method: 'textDocument/didChange', params: { textDocument: { uri, version: 2 }, contentChanges: [change] } })
+  wrong = (await waitFor((message) => received.indexOf(message) >= published && message.method === 'textDocument/publishDiagnostics')).params.diagnostics
+  if (!wrong.some((diagnostic) => diagnostic.code === 'unknown-keyword')) fail('a keyword that is not in the schema is not an error')
+}
+
 await request('shutdown', null)
 send({ method: 'exit' })
 const code = await exited
@@ -125,7 +154,9 @@ console.log(`${file}: ${lines.length} lines`)
 console.log(`  diagnostics: ${diagnostics.length}`)
 console.log(`  semantic tokens: ${tokens.length} (${Object.entries(counts).map(([type, n]) => `${type} ${n}`).join(', ')})`)
 console.log(`  outline symbols: ${countSymbols(symbols)}, folding ranges: ${folding.length}`)
+if (schemaFile) console.log(`  schema: ${schemaFile}, completes ${completions.join(', ')}; ${wrong[wrong.length - 1].message}`)
 console.log(`  exit code: ${code}`)
+if (schemaFile && diagnostics.length > 0) fail(`the script does not fit ${schemaFile}`)
 if (tokens.length === 0) fail('no semantic tokens')
 if (code !== 0) fail(`the server exited with ${code}`)
 

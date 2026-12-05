@@ -1,5 +1,11 @@
 package community.flock.dsl.language.analysis
 
+import community.flock.dsl.language.schema.Schema
+import community.flock.dsl.language.syntax.Block
+import community.flock.dsl.language.syntax.Call
+import community.flock.dsl.language.syntax.Expression
+import community.flock.dsl.language.syntax.Identifier
+import community.flock.dsl.language.syntax.NameReference
 import community.flock.dsl.language.syntax.Script
 import community.flock.dsl.language.syntax.TextRange
 
@@ -14,10 +20,66 @@ data class Problem(
 )
 
 /**
- * Finds the problems of a script: its syntax errors, such as a missing `)`, `}` or `"`. It checks the syntax only:
- * which functions there are and what they take is up to each DSL.
+ * Finds the problems of a script: its syntax errors, such as a missing `)`, `}` or `"`, and with a [schema] also
+ * the statements the schema does not allow. A statement is a call at the top of the file or in a block: it has to
+ * be a keyword of the schema, in a place where the schema allows it. Arguments are free, so they are not checked.
+ * Without a schema it checks the syntax only: which functions there are is up to each DSL.
  */
-class Checker(private val script: Script) {
-    fun check(): List<Problem> =
-        script.errors.map { Problem(it.range, Severity.Error, it.message, "syntax") }.sortedBy { it.range.start }
+class Checker(private val script: Script, private val schema: Schema? = null) {
+    private val problems = mutableListOf<Problem>()
+
+    fun check(): List<Problem> {
+        problems.clear()
+        script.errors.mapTo(problems) { Problem(it.range, Severity.Error, it.message, SYNTAX) }
+        if (schema != null) check(script.statements, schema.root, parent = null, schema)
+        return problems.sortedBy { it.range.start }
+    }
+
+    /** Checks the statements of the block of [parent], or of the file. [allowed] is null when anything may stand here. */
+    private fun check(statements: List<Expression>, allowed: List<String>?, parent: String?, schema: Schema) {
+        for (statement in statements) {
+            val callee: Identifier = when (statement) {
+                is Call -> statement.callee
+                is NameReference -> statement.identifier
+                else -> {
+                    // A block can be long: mark where it starts
+                    val range = if (statement is Block) TextRange.at(statement.range.start, 1) else statement.range
+                    error(range, "Expected a keyword" + allowedHere(allowed), UNEXPECTED_STATEMENT)
+                    continue
+                }
+            }
+            val keyword = schema[callee.name]
+            when {
+                keyword == null -> error(callee.range, "Unknown keyword '${callee.name}'" + allowedHere(allowed), UNKNOWN_KEYWORD)
+                allowed != null && keyword.name !in allowed -> {
+                    val where = if (parent == null) "at the top of the file" else "in '$parent'"
+                    error(callee.range, "'${keyword.name}' is not allowed $where" + allowedHere(allowed), MISPLACED_KEYWORD)
+                }
+            }
+            val block = (statement as? Call)?.lambda ?: continue
+            if (keyword != null && keyword.block == null) {
+                error(TextRange.at(block.range.start, 1), "'${keyword.name}' does not take a block", UNEXPECTED_BLOCK)
+            }
+            // In a block that is itself a mistake, anything that is a keyword may stand: one mistake, one error
+            check(block.statements, keyword?.block, keyword?.name, schema)
+        }
+    }
+
+    private fun allowedHere(allowed: List<String>?): String = when {
+        allowed == null -> ""
+        allowed.isEmpty() -> ". Nothing is allowed here"
+        else -> ". Allowed here: ${allowed.joinToString(", ")}"
+    }
+
+    private fun error(range: TextRange, message: String, code: String) {
+        problems += Problem(range, Severity.Error, message, code)
+    }
+
+    companion object {
+        const val SYNTAX = "syntax"
+        const val UNKNOWN_KEYWORD = "unknown-keyword"
+        const val MISPLACED_KEYWORD = "misplaced-keyword"
+        const val UNEXPECTED_BLOCK = "unexpected-block"
+        const val UNEXPECTED_STATEMENT = "unexpected-statement"
+    }
 }

@@ -1,6 +1,7 @@
 package community.flock.dsl.lsp.protocol
 
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonElement
 
 // The part of the language server protocol this server uses: https://microsoft.github.io/language-server-protocol/
 
@@ -61,7 +62,13 @@ data class SemanticTokensLegend(val tokenTypes: List<String>, val tokenModifiers
 data class SemanticTokensOptions(val legend: SemanticTokensLegend, val range: Boolean, val full: Boolean)
 
 @Serializable
-data class TextDocumentSyncOptions(val openClose: Boolean, val change: Int)
+data class TextDocumentSyncOptions(val openClose: Boolean, val change: Int, val save: SaveOptions? = null)
+
+@Serializable
+data class SaveOptions(val includeText: Boolean = false)
+
+@Serializable
+data class CompletionOptions(val resolveProvider: Boolean = false)
 
 object TextDocumentSyncKind {
     const val INCREMENTAL = 2
@@ -74,6 +81,7 @@ data class ServerCapabilities(
     val semanticTokensProvider: SemanticTokensOptions,
     val documentSymbolProvider: Boolean,
     val foldingRangeProvider: Boolean,
+    val completionProvider: CompletionOptions? = null,
 )
 
 @Serializable
@@ -106,6 +114,30 @@ data class DocumentSymbol(
 
 @Serializable
 data class FoldingRange(val startLine: Int, val endLine: Int, val kind: String? = null)
+
+@Serializable
+data class CompletionParams(val textDocument: TextDocumentIdentifier, val position: Position)
+
+@Serializable
+data class CompletionItem(val label: String, val kind: Int, val documentation: String? = null)
+
+object CompletionItemKind {
+    const val FUNCTION = 3
+    const val KEYWORD = 14
+}
+
+/** What the server asks the client in client/registerCapability. */
+@Serializable
+data class RegistrationParams(val registrations: List<Registration>)
+
+@Serializable
+data class Registration(val id: String, val method: String, val registerOptions: JsonElement? = null)
+
+@Serializable
+data class WatchedFilesRegistrationOptions(val watchers: List<FileSystemWatcher>)
+
+@Serializable
+data class FileSystemWatcher(val globPattern: String)
 
 @Serializable
 data class LogMessageParams(val type: Int, val message: String)

@@ -80,6 +80,24 @@ val textMateBundle = tasks.register<Sync>("textMateBundle") {
     into(layout.buildDirectory.dir("textmate/dsl"))
 }
 
+// The icons are the artwork of the repository, with the size an IDE wants an icon to say: the logo for the plugin,
+// and the file icons of the VS Code extension for a .dsl file (the IDE takes the _dark one in a dark theme).
+val icons = tasks.register<Sync>("icons") {
+    fun CopySpec.icon(source: String, folder: String, name: String, size: Int) = from(rootProject.file(source)) {
+        into(folder)
+        rename { name }
+        filter { line -> line.replace("<svg ", "<svg width=\"$size\" height=\"$size\" ") }
+    }
+    icon("artwork/logo.svg", "META-INF", "pluginIcon.svg", 40)
+    icon("editors/vscode/images/file-icon-light.svg", "icons", "dsl.svg", 16)
+    icon("editors/vscode/images/file-icon-dark.svg", "icons", "dsl_dark.svg", 16)
+    into(layout.buildDirectory.dir("generated/icons"))
+}
+
+sourceSets.main {
+    resources.srcDir(icons)
+}
+
 // Next to lib/ in the plugin: server/dsl-lsp.jar and textmate/dsl/. The IDE loads the jars in lib/ only.
 tasks.withType<PrepareSandboxTask>().configureEach {
     from(server) {

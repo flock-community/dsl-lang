@@ -1,0 +1,11 @@
+{
+  "root": ["service"],
+  "keywords": {
+    "service": { "description": "A service and what it may use.", "block": ["replicas", "uses", "routes"] },
+    "replicas": { "description": "How many instances run." },
+    "uses": { "description": "A class the service may use." },
+    "routes": { "description": "The routes of the service.", "block": ["get", "post"] },
+    "get": {},
+    "post": {}
+  }
+}
