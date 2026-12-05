@@ -567,7 +567,7 @@ Every push to `main` and every pull request runs these jobs:
   and the npm package of the libraries (`dsl-lang`), so a pull request can be tried before it is released.
 
 To release, create a GitHub release of `main` with a tag such as `v0.1.0`. The `version` job takes the version from
-the tag, and every build of the run gets it: nothing in the repository holds a version number, so there is none to
+the tag, and every build of the run gets it: nothing in the repository holds the version of a release, so there is none to
 change before a release. Once the build passes, six jobs publish it:
 
 - `release-server` adds the builds of the server that this run tested to the release, with a `checksums.txt`. These
@@ -602,10 +602,10 @@ change before a release. Once the build passes, six jobs publish it:
   `npm`, `npm version 0.0.1 --no-git-tag-version`, `npm login` and `npm publish --access public`. Do not commit
   the version: `package.json` keeps `0.0.0`.
 
-Orca is the one exception: it has no pipeline job, as its plugin directory reads
-[`orca-plugin.json`](orca-plugin.json) from the tagged commit itself. For Orca to list a release under its own
-version, set `version` in that file to the version of the tag and merge that to `main` before you create the
-release; the `version` job warns when the two differ. The repository needs the `orca-plugin` topic, once, to be listed at
+Orca has no pipeline job, as its plugin directory reads [`orca-plugin.json`](orca-plugin.json) from the tagged
+commit itself. Orca wants a `version` in that file, which the pipeline cannot set. It is the version of the Orca
+plugin, not of the release: change it when the grammar or the language configuration in `editors/orca` changes,
+and leave it as it is for a release. The repository needs the `orca-plugin` topic, once, to be listed at
 `https://orca.dev/plugins/flock-community/dsl-lang`.
 
 A release of another branch gets an RC version, such as `0.1.0-RC.1`. The pipeline tags it and publishes the libraries
