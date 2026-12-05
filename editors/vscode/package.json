@@ -4,6 +4,11 @@
   "description": "Highlighting, syntax errors, an outline and folding for .dsl files",
   "version": "0.0.0",
   "publisher": "dsl-lang",
+  "icon": "images/icon.png",
+  "galleryBanner": {
+    "color": "#14122e",
+    "theme": "dark"
+  },
   "repository": {
     "type": "git",
     "url": "https://github.com/flock-community/dsl-lang"
@@ -26,7 +31,11 @@
         "extensions": [
           ".dsl"
         ],
-        "configuration": "./language-configuration.json"
+        "configuration": "./language-configuration.json",
+        "icon": {
+          "light": "./images/file-icon-light.svg",
+          "dark": "./images/file-icon-dark.svg"
+        }
       }
     ],
     "grammars": [

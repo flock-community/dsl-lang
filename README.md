@@ -1,3 +1,8 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="artwork/wordmark-dark.svg">
+  <img src="artwork/wordmark-light.svg" alt="dsl-lang" height="72">
+</picture>
+
 # DSL language server
 
 A language server for `.dsl` files: domain-specific languages written in the syntax of Kotlin, made of calls with
@@ -37,6 +42,7 @@ server/     The language server protocol, also in common Kotlin (kotlinx.seriali
 editors/    The VS Code extension, and the grammar and language configuration of the Orca plugin.
 orca-plugin.json
             The Orca plugin. Orca wants it at the root of the repository.
+artwork/    The logo and the wordmark. The extension's icons in editors/vscode/images are drawn from the same mark.
 samples/    example.dsl: the architecture rules of flock-workday, a DSL that the tests also use.
 tools/      lsp-smoke-test.mjs: talks to any build of the server the way an editor does.
 ```
