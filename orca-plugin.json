@@ -1,0 +1,27 @@
+{
+  "$schema": "https://raw.githubusercontent.com/stablyai/orca/main/docs/schemas/plugins/orca-plugin.v2.schema.json",
+  "manifestVersion": 2,
+  "execution": "data",
+  "id": "dsl-language",
+  "name": "dsl-lang",
+  "version": "0.0.5",
+  "description": "Syntax highlighting, comment toggling and bracket matching for .dsl files.",
+  "repository": "https://github.com/flock-community/dsl-lang",
+  "engines": {
+    "orca": ">=1.4.246"
+  },
+  "contributes": {
+    "syntaxes": [
+      {
+        "id": "dsl",
+        "title": "DSL",
+        "scopeName": "source.dsl",
+        "path": "editors/orca/syntaxes/dsl.tmLanguage.json",
+        "configuration": "editors/orca/syntaxes/language-configuration.json",
+        "extensions": [
+          ".dsl"
+        ]
+      }
+    ]
+  }
+}
