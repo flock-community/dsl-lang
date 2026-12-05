@@ -65,10 +65,15 @@ tasks.named("assemble") {
     dependsOn(jvmFatJar, vscodeServer)
 }
 
-// The tests read samples/example.dsl and its schema as Kotlin constants, as the tests have no files on every platform
+// The tests read the samples and their schemas as Kotlin constants, as the tests have no files on every platform
 val generateSample = tasks.register("generateSample") {
     val samples = rootProject.layout.projectDirectory.dir("samples")
-    val files = mapOf("sample" to "example.dsl", "sampleSchema" to ".dsl/example.json")
+    val files = mapOf(
+        "sample" to "example.dsl",
+        "sampleSchema" to ".dsl/example.json",
+        "wirespecSample" to "wirespec.dsl",
+        "wirespecSchema" to ".dsl/wirespec.json",
+    )
     val output = layout.buildDirectory.dir("generated/sample/kotlin")
     inputs.files(files.values.map { samples.file(it) })
     outputs.dir(output)

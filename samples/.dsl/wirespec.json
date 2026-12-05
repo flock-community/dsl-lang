@@ -1,0 +1,161 @@
+{
+  "root": ["spec", "file", "type", "refined", "union", "enum", "endpoint", "channel", "rpc", "part"],
+  "keywords": {
+    "spec": {
+      "description": "A @spec: annotation of the file header, about the specification as a whole: its name, then its value if it has one. They come first in the file.",
+      "arguments": ["string", "any"],
+      "block": ["parameter", "array", "dict"]
+    },
+    "file": {
+      "description": "A @file: annotation of the file header, about the definitions of this file: its name, then its value if it has one. They come after the @spec: annotations and before the definitions.",
+      "arguments": ["string", "any"],
+      "block": ["parameter", "array", "dict"]
+    },
+    "annotation": {
+      "description": "An annotation of a definition, a field or a response: its name, then its value if it has one.",
+      "arguments": ["string", "any"],
+      "block": ["parameter", "array", "dict"]
+    },
+    "parameter": {
+      "description": "A named value of an annotation or of a dict: its name and its value.",
+      "arguments": ["string", "any"]
+    },
+    "array": {
+      "description": "A named array of an annotation or of a dict. The name \"default\" is the unnamed value of an annotation.",
+      "arguments": ["string"],
+      "block": ["item"]
+    },
+    "item": {
+      "description": "A value of an array.",
+      "arguments": ["any"]
+    },
+    "dict": {
+      "description": "A named dict of an annotation or of a dict. The name \"default\" is the unnamed value of an annotation.",
+      "arguments": ["string"],
+      "block": ["parameter", "array", "dict"]
+    },
+    "comment": {
+      "description": "The comment of a definition, which the emitters write as documentation.",
+      "arguments": ["string"]
+    },
+    "type": {
+      "description": "A type with fields: its name.",
+      "arguments": ["string"],
+      "block": ["comment", "annotation", "field", "spread"],
+      "single": ["comment"]
+    },
+    "field": {
+      "description": "A field of a type, a part, an rpc, a query or headers: its name and its reference. A reference is written as in Wirespec: \"String\", \"Integer\", \"Integer32\", \"Number\", \"Number32\", \"Boolean\", \"Bytes\", \"Any\", \"Unit\" or the name of a definition, with \"?\" when it is nullable, \"[]\" for a list and \"{ }\" around it for a dict, as in \"{String[]?}?\". A String takes a regular expression or a format after its \"?\", as in \"String(/^[a-z]+$/g)\" and \"String?(uuid)\", and an Integer or a Number takes bounds before it, as in \"Integer(0, _)?\".",
+      "arguments": ["string", "string"],
+      "block": ["annotation", "default"],
+      "single": ["default"]
+    },
+    "default": {
+      "description": "The default value of a field of a type or an rpc: a string, a number, true, false, null or the entry of an enum. A field of a refined type takes none.",
+      "arguments": ["any"]
+    },
+    "spread": {
+      "description": "Takes over the fields of a part: its name.",
+      "arguments": ["string"]
+    },
+    "part": {
+      "description": "A group of fields to spread into types, rpcs, queries, headers and other parts: its name. A part takes no annotations.",
+      "arguments": ["string"],
+      "block": ["comment", "field", "spread"],
+      "single": ["comment"]
+    },
+    "refined": {
+      "description": "A type that narrows a primitive: its name and its reference, which is not nullable, as in \"String(/^[0-9a-f]{8}$/g)\", \"String(email)\", \"Integer(0, 100)\" or \"Number(_, 9.99)\".",
+      "arguments": ["string", "string"],
+      "block": ["comment", "annotation"],
+      "single": ["comment"]
+    },
+    "union": {
+      "description": "A type that is one of a number of types: its name.",
+      "arguments": ["string"],
+      "block": ["comment", "annotation", "member"],
+      "required": ["member"],
+      "single": ["comment"]
+    },
+    "member": {
+      "description": "A type of a union: its name.",
+      "arguments": ["string"]
+    },
+    "enum": {
+      "description": "A type with a fixed number of values: its name.",
+      "arguments": ["string"],
+      "block": ["comment", "annotation", "entry"],
+      "required": ["entry"],
+      "single": ["comment"]
+    },
+    "entry": {
+      "description": "A value of an enum.",
+      "arguments": ["string"]
+    },
+    "endpoint": {
+      "description": "An HTTP endpoint: its name.",
+      "arguments": ["string"],
+      "block": ["comment", "annotation", "method", "request", "path", "query", "headers", "response"],
+      "required": ["method", "path"],
+      "single": ["comment", "method", "request", "path", "query", "headers"]
+    },
+    "method": {
+      "description": "The method of an endpoint: \"GET\", \"POST\", \"PUT\", \"DELETE\", \"OPTIONS\", \"HEAD\", \"PATCH\" or \"TRACE\".",
+      "arguments": ["string"]
+    },
+    "request": {
+      "description": "The body of the request of an endpoint: its reference.",
+      "arguments": ["string"]
+    },
+    "path": {
+      "description": "The path of an endpoint, segment by segment. A path without segments is written with an empty block.",
+      "arguments": [],
+      "block": ["segment", "param"]
+    },
+    "segment": {
+      "description": "A literal segment of a path, without its slash: letters, digits and -._~, or \"\" for an empty segment, as in / and /todos/.",
+      "arguments": ["string"]
+    },
+    "param": {
+      "description": "A segment of a path that is a parameter: its name and its reference.",
+      "arguments": ["string", "string"]
+    },
+    "query": {
+      "description": "The query parameters of an endpoint. Their fields take no default.",
+      "arguments": [],
+      "block": ["field", "spread"]
+    },
+    "headers": {
+      "description": "The headers of the request of an endpoint, or of a response. Their fields take no default.",
+      "arguments": [],
+      "block": ["field", "spread"]
+    },
+    "response": {
+      "description": "A response of an endpoint: its status and the reference of its body, \"Unit\" when it has none.",
+      "arguments": ["number", "string"],
+      "block": ["annotation", "headers"],
+      "single": ["headers"]
+    },
+    "channel": {
+      "description": "A channel of messages: its name and the reference of a message.",
+      "arguments": ["string", "string"],
+      "block": ["comment", "annotation"],
+      "single": ["comment"]
+    },
+    "rpc": {
+      "description": "A remote procedure: its name. Its fields are what it is called with.",
+      "arguments": ["string"],
+      "block": ["comment", "annotation", "field", "spread", "result", "error"],
+      "required": ["result"],
+      "single": ["comment", "result", "error"]
+    },
+    "result": {
+      "description": "What an rpc returns: its reference.",
+      "arguments": ["string"]
+    },
+    "error": {
+      "description": "What an rpc returns when it fails: its reference.",
+      "arguments": ["string"]
+    }
+  }
+}

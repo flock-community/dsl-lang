@@ -362,4 +362,19 @@ class SchemaTest {
             open("pkg(\"api\") { }", "file:///samples/example.dsl"),
         )
     }
+
+    @Test
+    fun the_wirespec_sample_fits_its_schema() {
+        files["/samples/.dsl/wirespec.json"] = wirespecSchema
+        initialize()
+        assertEquals(emptyList(), open(wirespecSample, "file:///samples/wirespec.dsl"))
+        assertEquals(
+            listOf(
+                "0:0 missing-keyword: 'endpoint' requires 'method', 'path' in its block",
+                "0:22 misplaced-keyword: 'default' is not allowed in 'endpoint'. " +
+                    "Allowed here: comment, annotation, method, request, path, query, headers, response",
+            ),
+            open("endpoint(\"GetTodo\") { default(1) }", "file:///samples/wirespec.dsl"),
+        )
+    }
 }

@@ -191,7 +191,9 @@ script, which is then checked for syntax errors only. A script without a schema 
 only too, without a warning.
 
 [`samples/.dsl/example.json`](samples/.dsl/example.json) is the schema of
-[`samples/example.dsl`](samples/example.dsl).
+[`samples/example.dsl`](samples/example.dsl). [`samples/.dsl/wirespec.json`](samples/.dsl/wirespec.json) is a schema for the whole
+[Wirespec](https://wirespec.io) language as a DSL, and [`samples/wirespec.dsl`](samples/wirespec.dsl) a specification
+written in it.
 
 ## Install the language server
 
@@ -373,7 +375,8 @@ orca-plugin.json
             The Orca plugin. Orca wants it at the root of the repository.
 artwork/    The logo and the wordmark, in the black and yellow of Flock.; the readme shows the PNG copies of the wordmark. The extension's icons in editors/vscode/images are drawn from the same mark; the IntelliJ plugin takes its icons from both when it is built.
 samples/    example.dsl: the architecture rules of flock-workday, a DSL that the tests also use, and its schema in
-            .dsl/example.json.
+            .dsl/example.json. wirespec.dsl: a Wirespec specification as a DSL, and its schema in
+            .dsl/wirespec.json, which the tests use too.
 site/       The documentation site, built with Docusaurus: `cd site && npm install && npm start`. A push to main
             puts it on GitHub Pages.
 tools/      lsp-smoke-test.mjs: talks to any build of the server the way an editor does.

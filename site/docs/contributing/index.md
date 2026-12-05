@@ -17,7 +17,7 @@ The [repository](https://github.com/flock-community/dsl-lang) is one Gradle buil
 | `editors/` | The VS Code extension, the IntelliJ plugin, and the grammar and language configuration of the Orca plugin. |
 | `orca-plugin.json` | The Orca plugin. Orca wants it at the root of the repository. |
 | `artwork/` | The logo and the wordmark, in the black and yellow of Flock. |
-| `samples/` | `example.dsl`: the architecture rules of flock-workday, a DSL that the tests also use, and its schema in `.dsl/example.json`. |
+| `samples/` | `example.dsl`: the architecture rules of flock-workday, a DSL that the tests also use, and its schema in `.dsl/example.json`. `wirespec.dsl`: a Wirespec specification as a DSL, and its schema in `.dsl/wirespec.json`, which the tests use too. |
 | `site/` | [This site](site.md). |
 | `tools/` | `lsp-smoke-test.mjs`: talks to any build of the server the way an editor does. |
 

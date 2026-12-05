@@ -133,3 +133,8 @@ only too, without a warning.
 [`samples/.dsl/example.json`](https://github.com/flock-community/dsl-lang/blob/main/samples/.dsl/example.json) is
 the schema of
 [`samples/example.dsl`](https://github.com/flock-community/dsl-lang/blob/main/samples/example.dsl).
+
+[`samples/.dsl/wirespec.json`](https://github.com/flock-community/dsl-lang/blob/main/samples/.dsl/wirespec.json) is a
+schema for the whole [Wirespec](https://wirespec.io) language as a DSL, and
+[`samples/wirespec.dsl`](https://github.com/flock-community/dsl-lang/blob/main/samples/wirespec.dsl) a specification
+written in it, with the Wirespec of each definition above it.
