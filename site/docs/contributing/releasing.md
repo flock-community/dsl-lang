@@ -26,7 +26,7 @@ Every push to `main` and every pull request runs these jobs:
 ## A release
 
 To release, create a GitHub release of `main` with a tag such as `v0.1.0`. The `version` job takes the version from
-the tag, and every build of the run gets it: nothing in the repository holds a version number, so there is none to
+the tag, and every build of the run gets it: nothing in the repository holds the version of a release, so there is none to
 change before a release. Once the build passes, six jobs publish it.
 
 ### `release-server`
@@ -81,11 +81,12 @@ only, not by a push to `main`.
 
 ## Orca
 
-Orca is the one exception: it has no pipeline job, as its plugin directory reads
+Orca has no pipeline job, as its plugin directory reads
 [`orca-plugin.json`](https://github.com/flock-community/dsl-lang/blob/main/orca-plugin.json) from the tagged commit
-itself. For Orca to list a release under its own version, set `version` in that file to the version of the tag and
-merge that to `main` before you create the release; the `version` job warns when the two differ. The repository
-needs the `orca-plugin` topic, once, to be listed at `https://orca.dev/plugins/flock-community/dsl-lang`.
+itself. Orca wants a `version` in that file, which the pipeline cannot set. It is the version of the Orca plugin,
+not of the release: change it when the grammar or the language configuration in `editors/orca` changes, and leave
+it as it is for a release. The repository needs the `orca-plugin` topic, once, to be listed at
+`https://orca.dev/plugins/flock-community/dsl-lang`.
 
 ## A release of another branch
 

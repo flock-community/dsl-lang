@@ -44,16 +44,6 @@ jobs:
         name: Use the snapshot version
         if: github.event_name != 'release'
         run: echo "version=0.0.0-SNAPSHOT" >> "$GITHUB_OUTPUT"
-      # Orca reads orca-plugin.json from the tagged commit itself, so the pipeline cannot set that one
-      - name: Compare the version of the Orca plugin
-        if: github.event_name == 'release' && !contains(steps.version.outputs.version, '-RC.')
-        env:
-          VERSION: ${{ steps.version.outputs.version }}
-        run: |
-          ORCA="$(jq -r .version orca-plugin.json)"
-          if [[ "$ORCA" != "$VERSION" ]]; then
-            echo "::warning file=orca-plugin.json::orca-plugin.json has version $ORCA, the release is $VERSION: Orca lists this release as $ORCA"
-          fi
 
   build:
 
