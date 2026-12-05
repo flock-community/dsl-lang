@@ -28,6 +28,66 @@ service("orders") {                           keyword, "orders" a string
 The token types are the standard ones of the protocol (`keyword`, `function`, `namespace`, `class`, `string`,
 `comment`, ...), so every theme colors them.
 
+## Install the language server
+
+Every [release](https://github.com/flock-community/dsl-lang/releases) comes with the server, built for each platform.
+The native executables need nothing else installed:
+
+| Platform | File |
+|---|---|
+| Linux x64 | `dsl-lsp-linux-x64` |
+| Linux arm64 | `dsl-lsp-linux-arm64` |
+| macOS arm64 (Apple silicon) | `dsl-lsp-macos-arm64` |
+| Windows x64 | `dsl-lsp-windows-x64.exe` |
+| Any, with Java 17 or later | `dsl-lsp.jar` |
+| Any, with Node.js | `dsl-lsp.js` |
+
+`checksums.txt` has the SHA-256 of each file. To install the latest release on Linux or macOS, download the file of
+your platform, make it executable and put it on your `PATH`:
+
+```bash
+curl -fL -o dsl-lsp https://github.com/flock-community/dsl-lang/releases/latest/download/dsl-lsp-linux-x64
+```
+
+```bash
+chmod +x dsl-lsp
+```
+
+```bash
+sudo mv dsl-lsp /usr/local/bin/
+```
+
+On a Mac, a file downloaded with a browser instead of `curl` is held back by Gatekeeper until you run
+`xattr -d com.apple.quarantine dsl-lsp`. On Windows, download `dsl-lsp-windows-x64.exe`, rename it to `dsl-lsp.exe`
+and put it in a folder that is on your `PATH`.
+
+### Start it
+
+The server takes no arguments and speaks the language server protocol over stdin and stdout, so you do not start it
+yourself: the editor starts it, and stops it again, with one of these commands.
+
+```bash
+dsl-lsp
+```
+
+```bash
+java -jar dsl-lsp.jar
+```
+
+```bash
+node dsl-lsp.js
+```
+
+Started in a terminal, it waits for a message from an editor and prints nothing; Ctrl+C stops it. To see that it
+works without an editor, let the smoke test of this repository talk to it. It opens `samples/example.dsl` and checks
+the highlighting, the outline, the folding and the syntax errors the server answers with:
+
+```bash
+node tools/lsp-smoke-test.mjs -- dsl-lsp
+```
+
+[Editors](#editors) shows how to tell an editor to start the server for `.dsl` files.
+
 ## How it is built
 
 ```
@@ -50,10 +110,14 @@ The server does not use lsp4j or any other JVM library, so the same code runs on
 | Windows x64 | `./gradlew :server:linkReleaseExecutableMingwX64` | `server/build/bin/mingwX64/releaseExecutable/dsl-lsp.exe` |
 | macOS arm64 | `./gradlew :server:linkReleaseExecutableMacosArm64` (on a Mac) | `server/build/bin/macosArm64/releaseExecutable/dsl-lsp.kexe` |
 
-All of them speak the protocol over stdin and stdout. `./gradlew build` builds and tests everything this machine can
+All of them speak the protocol over stdin and stdout, and are the files of a release under another name.
+`./gradlew build` builds and tests everything this machine can
 build (Kotlin/Native builds the macOS executable on a Mac only).
 
 ## Editors
+
+The examples start the native executable as `dsl-lsp`, [installed](#install-the-language-server) on the `PATH`. Give
+the full path if it is somewhere else, or use `java -jar /path/to/dsl-lsp.jar` or `node /path/to/dsl-lsp.js` instead.
 
 ### VS Code
 
@@ -74,27 +138,40 @@ code --install-extension editors/vscode/dsl.vsix
 
 `npm run build` bundles the extension with esbuild into `build/extension.js` and packages it with the server as
 `dsl.vsix`. To try it without installing it, run `npm run esbuild`, then open `editors/vscode` in VS Code and
-press F5. To run another build of the server, such as the jar or a native executable, set `dsl.server.command`, for
-example `["java", "-jar", "/path/to/dsl-lsp.jar"]`. `dsl.trace.server` shows the messages between VS Code and the
-server.
+press F5. To run another build of the server, such as a native executable or the jar, set `dsl.server.command` in
+`settings.json`. `dsl.trace.server` shows the messages between VS Code and the server.
+
+```json
+{
+  "dsl.server.command": ["dsl-lsp"]
+}
+```
 
 ### IntelliJ IDEA
 
 With the [LSP4IJ](https://plugins.jetbrains.com/plugin/23257-lsp4ij) plugin: in *Settings > Languages & Frameworks
-> Language Servers* add a server with the command `java -jar /path/to/dsl-lsp.jar`. Under *Mappings > File name
-patterns*, map `*.dsl` to it.
+> Language Servers* add a server with the command `dsl-lsp`. Under *Mappings > File name patterns*, map `*.dsl` to
+it.
 
 ### Neovim (0.11 and later)
+
+In `init.lua`:
 
 ```lua
 vim.filetype.add({ extension = { dsl = 'dsl' } })
 vim.lsp.config('dsl', {
-  cmd = { 'java', '-jar', '/path/to/dsl-lsp.jar' }, -- or the native executable
+  cmd = { 'dsl-lsp' },
   filetypes = { 'dsl' },
   root_markers = { '.git' },
 })
 vim.lsp.enable('dsl')
 ```
+
+### Other editors
+
+Any editor with a language server client works. It needs to know three things: the command (`dsl-lsp`), that the
+server talks over stdio, and that it is for files that end in `.dsl`. For the colors, the editor has to support
+semantic tokens: the server is what highlights the file.
 
 ## Tests
 
@@ -127,15 +204,21 @@ Every push to `main` and every pull request runs these jobs:
 - Build and test on Linux (JVM, Node.js and Linux native), macOS and Windows.
 - Run the smoke test against each build of the server.
 - Test the VS Code extension in VS Code, and keep the `.vsix` as an artifact.
+- Keep the builds of the server as artifacts (`dsl-lsp-linux`, `dsl-lsp-macos` and `dsl-lsp-windows`), so a pull
+  request can be tried before it is released.
 
-To publish the VS Code extension, create a GitHub release of `main` with a tag such as `v0.1.0`. Once the build passes,
-the `release-vscode` job publishes it to the Marketplace as `dsl-lang.dsl-language`, shown as dsl-lang, with the
-version of the tag. It uses the `VSCODE_TOKEN` secret: a Marketplace token of a member of the `dsl-lang` publisher.
-The `name` in `package.json` has to be unique in the whole Marketplace, not only within the publisher: `dsl` and
-`dsl-lang` are taken by other extensions.
+To release, create a GitHub release of `main` with a tag such as `v0.1.0`. Once the build passes, two jobs publish it:
 
-A release of another branch gets an RC version, such as `0.1.0-RC.1`. The pipeline tags it but does not publish it,
-because the Marketplace takes no pre-release versions. The `package.json` of the extension keeps version `0.0.0`; the
+- `release-server` adds the builds of the server that this run tested to the release, with a `checksums.txt`. These
+  are the files of [Install the language server](#install-the-language-server). The Linux arm64 executable is built
+  on x64, so it is the one build the pipeline does not run.
+- `release-vscode` publishes the extension to the Marketplace as `dsl-lang.dsl-language`, shown as dsl-lang, with
+  the version of the tag. It uses the `VSCODE_TOKEN` secret: a Marketplace token of a member of the `dsl-lang`
+  publisher. The `name` in `package.json` has to be unique in the whole Marketplace, not only within the publisher:
+  `dsl` and `dsl-lang` are taken by other extensions.
+
+A release of another branch gets an RC version, such as `0.1.0-RC.1`. The pipeline tags it but does not publish it:
+the Marketplace takes no pre-release versions, and `releases/latest/download` has to give a build of `main`. The `package.json` of the extension keeps version `0.0.0`; the
 release sets the real one.
 
 ## The DSL
