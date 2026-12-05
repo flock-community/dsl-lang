@@ -59,3 +59,27 @@ val vscodeServer = tasks.register<Sync>("vscodeServer") {
 tasks.named("assemble") {
     dependsOn(jvmFatJar, vscodeServer)
 }
+
+// The tests read samples/example.dsl and its schema as Kotlin constants, as the tests have no files on every platform
+val generateSample = tasks.register("generateSample") {
+    val samples = rootProject.layout.projectDirectory.dir("samples")
+    val files = mapOf("sample" to "example.dsl", "sampleSchema" to ".dsl/example.json")
+    val output = layout.buildDirectory.dir("generated/sample/kotlin")
+    inputs.files(files.values.map { samples.file(it) })
+    outputs.dir(output)
+    doLast {
+        val constants = files.map { (name, path) ->
+            val text = samples.file(path).asFile.readText()
+                .replace("$", "\${'$'}")
+                .replace("\"\"\"", "\"\"\${'\"'}")
+            "/** samples/$path */\nval $name: String = \"\"\"" + text + "\"\"\"\n"
+        }
+        val file = output.get().file("community/flock/dsl/lsp/Sample.kt").asFile
+        file.parentFile.mkdirs()
+        file.writeText("package community.flock.dsl.lsp\n\n" + constants.joinToString("\n"))
+    }
+}
+
+kotlin.sourceSets.commonTest {
+    kotlin.srcDir(generateSample)
+}

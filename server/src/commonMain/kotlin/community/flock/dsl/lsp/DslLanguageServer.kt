@@ -9,16 +9,24 @@ import community.flock.dsl.language.analysis.SymbolKind
 import community.flock.dsl.language.syntax.LineColumn
 import community.flock.dsl.language.syntax.LineIndex
 import community.flock.dsl.language.syntax.TextRange
+import community.flock.dsl.lsp.protocol.CompletionItem
+import community.flock.dsl.lsp.protocol.CompletionItemKind
+import community.flock.dsl.lsp.protocol.CompletionOptions
+import community.flock.dsl.lsp.protocol.CompletionParams
 import community.flock.dsl.lsp.protocol.DidChangeTextDocumentParams
 import community.flock.dsl.lsp.protocol.DidCloseTextDocumentParams
 import community.flock.dsl.lsp.protocol.DidOpenTextDocumentParams
 import community.flock.dsl.lsp.protocol.ErrorCodes
+import community.flock.dsl.lsp.protocol.FileSystemWatcher
 import community.flock.dsl.lsp.protocol.InitializeResult
 import community.flock.dsl.lsp.protocol.LogMessageParams
 import community.flock.dsl.lsp.protocol.MessageType
 import community.flock.dsl.lsp.protocol.Position
 import community.flock.dsl.lsp.protocol.PublishDiagnosticsParams
 import community.flock.dsl.lsp.protocol.Range
+import community.flock.dsl.lsp.protocol.Registration
+import community.flock.dsl.lsp.protocol.RegistrationParams
+import community.flock.dsl.lsp.protocol.SaveOptions
 import community.flock.dsl.lsp.protocol.SemanticTokens
 import community.flock.dsl.lsp.protocol.SemanticTokensOptions
 import community.flock.dsl.lsp.protocol.SemanticTokensRangeParams
@@ -28,6 +36,7 @@ import community.flock.dsl.lsp.protocol.TextDocumentContentChangeEvent
 import community.flock.dsl.lsp.protocol.TextDocumentParams
 import community.flock.dsl.lsp.protocol.TextDocumentSyncKind
 import community.flock.dsl.lsp.protocol.TextDocumentSyncOptions
+import community.flock.dsl.lsp.protocol.WatchedFilesRegistrationOptions
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
@@ -35,6 +44,7 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import community.flock.dsl.lsp.protocol.Diagnostic as LspDiagnostic
@@ -42,14 +52,16 @@ import community.flock.dsl.lsp.protocol.DocumentSymbol as LspDocumentSymbol
 import community.flock.dsl.lsp.protocol.FoldingRange as LspFoldingRange
 
 /**
- * The DSL language server: semantic highlighting, syntax errors, the outline and folding of .dsl files.
+ * The DSL language server: semantic highlighting, syntax errors, the outline and folding of .dsl files. A script
+ * that has a schema, which [Schemas] finds through [read], is also checked against it, and gets its keywords
+ * completed.
  *
  * It is the protocol without the transport: [receive] takes the JSON of each message the client sends, and the
  * server passes the JSON of each message it sends to [send], responses and notifications alike. It handles one
  * message at a time and sends what it has to say before [receive] returns, so it needs no threads and runs the
  * same on the JVM, on Node.js and natively. After the exit notification [exitCode] tells with what code to stop.
  */
-class DslLanguageServer(private val send: (String) -> Unit) {
+class DslLanguageServer(read: (path: String) -> String? = ::readFile, private val send: (String) -> Unit) {
     private val json = Json {
         ignoreUnknownKeys = true
         explicitNulls = false
@@ -58,9 +70,11 @@ class DslLanguageServer(private val send: (String) -> Unit) {
 
     private enum class State { Starting, Running, ShuttingDown }
 
-    private class OpenDocument(val version: Int, val document: DslDocument)
+    private class OpenDocument(val version: Int, val document: DslDocument, val schema: SchemaSource?)
 
+    private val schemas = Schemas(read)
     private var state = State.Starting
+    private var watchesSchemas = false
     private val documents = mutableMapOf<String, OpenDocument>()
 
     /** The exit code once the client sent exit: 0 after a shutdown request, 1 without one. */
@@ -74,7 +88,7 @@ class DslLanguageServer(private val send: (String) -> Unit) {
             return error(JsonNull, ErrorCodes.PARSE_ERROR, "The message is not JSON: ${e.message}")
         }
         if (element !is JsonObject) return error(JsonNull, ErrorCodes.INVALID_REQUEST, "A message is a JSON object")
-        // A message without a method is a response, to a request this server never sends
+        // A message without a method is a response: to client/registerCapability, the one request this server sends
         val method = (element["method"] as? JsonPrimitive)?.takeIf { it.isString }?.content ?: return
         val params = element["params"] ?: JsonNull
         val id = element["id"]
@@ -91,7 +105,7 @@ class DslLanguageServer(private val send: (String) -> Unit) {
         }
         val result = try {
             when (method) {
-                "initialize" -> initialize()
+                "initialize" -> initialize(params)
                 "shutdown" -> {
                     state = State.ShuttingDown
                     JsonNull
@@ -100,6 +114,7 @@ class DslLanguageServer(private val send: (String) -> Unit) {
                 "textDocument/semanticTokens/full" -> encode(SemanticTokens.serializer(), semanticTokens(decode(TextDocumentParams.serializer(), params)))
                 "textDocument/semanticTokens/range" -> encode(SemanticTokens.serializer(), semanticTokens(decode(SemanticTokensRangeParams.serializer(), params)))
                 "textDocument/documentSymbol" -> encode(documentSymbolsSerializer, documentSymbols(decode(TextDocumentParams.serializer(), params)))
+                "textDocument/completion" -> encode(completionItemsSerializer, completion(decode(CompletionParams.serializer(), params)))
                 "textDocument/foldingRange" -> encode(foldingRangesSerializer, foldingRanges(decode(TextDocumentParams.serializer(), params)))
                 else -> return error(id, ErrorCodes.METHOD_NOT_FOUND, "Unknown method $method")
             }
@@ -123,7 +138,11 @@ class DslLanguageServer(private val send: (String) -> Unit) {
                 "textDocument/didOpen" -> didOpen(decode(DidOpenTextDocumentParams.serializer(), params))
                 "textDocument/didChange" -> didChange(decode(DidChangeTextDocumentParams.serializer(), params))
                 "textDocument/didClose" -> didClose(decode(DidCloseTextDocumentParams.serializer(), params))
-                // initialized, didSave, $/cancelRequest, $/setTrace and the rest need nothing from this server
+                "initialized" -> watchSchemas()
+                // A schema may have changed on disk. An editor that watches the files tells; for one that does
+                // not, saving the script is the moment to look again
+                "workspace/didChangeWatchedFiles", "textDocument/didSave" -> reloadSchemas()
+                // $/cancelRequest, $/setTrace and the rest need nothing from this server
                 else -> Unit
             }
         } catch (e: Exception) {
@@ -131,16 +150,20 @@ class DslLanguageServer(private val send: (String) -> Unit) {
         }
     }
 
-    private fun initialize(): JsonElement {
+    private fun initialize(params: JsonElement): JsonElement {
         state = State.Running
+        watchesSchemas = listOf("capabilities", "workspace", "didChangeWatchedFiles", "dynamicRegistration")
+            .fold(params as JsonElement?) { element, key -> (element as? JsonObject)?.get(key) }
+            .let { (it as? JsonPrimitive)?.booleanOrNull == true }
         val result = InitializeResult(
             capabilities = ServerCapabilities(
                 // Kotlin strings are UTF-16 on every platform, which is what the protocol counts in by default
                 positionEncoding = "utf-16",
-                textDocumentSync = TextDocumentSyncOptions(openClose = true, change = TextDocumentSyncKind.INCREMENTAL),
+                textDocumentSync = TextDocumentSyncOptions(openClose = true, change = TextDocumentSyncKind.INCREMENTAL, save = SaveOptions()),
                 semanticTokensProvider = SemanticTokensOptions(SemanticTokensEncoder.legend, range = true, full = true),
                 documentSymbolProvider = true,
                 foldingRangeProvider = true,
+                completionProvider = CompletionOptions(),
             ),
             serverInfo = ServerInfo(NAME, VERSION),
         )
@@ -149,15 +172,45 @@ class DslLanguageServer(private val send: (String) -> Unit) {
 
     private fun didOpen(params: DidOpenTextDocumentParams) {
         val item = params.textDocument
-        documents[item.uri] = OpenDocument(item.version, DslDocument(item.text))
+        val schema = schemas.of(item.uri)
+        documents[item.uri] = OpenDocument(item.version, DslDocument(item.text, schema?.schema), schema)
         publishDiagnostics(item.uri)
+    }
+
+    /** Asks the client to tell when a schema changes, if it can: `.dsl/<name>.json` in any folder. */
+    private fun watchSchemas() {
+        if (!watchesSchemas) return
+        val options = WatchedFilesRegistrationOptions(listOf(FileSystemWatcher("**/${Schemas.SCHEMA_FOLDER}/*.json")))
+        val registration = Registration(
+            id = "schemas",
+            method = "workspace/didChangeWatchedFiles",
+            registerOptions = encode(WatchedFilesRegistrationOptions.serializer(), options),
+        )
+        send(
+            buildJsonObject {
+                put("jsonrpc", "2.0")
+                put("id", "watch-schemas")
+                put("method", "client/registerCapability")
+                put("params", encode(RegistrationParams.serializer(), RegistrationParams(listOf(registration))))
+            }.toString(),
+        )
+    }
+
+    /** Reads the schema of each open document again, and checks the document again when its schema changed. */
+    private fun reloadSchemas() {
+        for ((uri, open) in documents.toList()) {
+            val schema = schemas.of(uri)
+            if (schema?.path == open.schema?.path && schema?.text == open.schema?.text) continue
+            documents[uri] = OpenDocument(open.version, DslDocument(open.document.text, schema?.schema), schema)
+            publishDiagnostics(uri)
+        }
     }
 
     private fun didChange(params: DidChangeTextDocumentParams) {
         val uri = params.textDocument.uri
         val open = documents[uri] ?: return log(MessageType.WARNING, "A change of $uri, which is not open")
         val text = params.contentChanges.fold(open.document.text) { text, change -> apply(text, change) }
-        documents[uri] = OpenDocument(params.textDocument.version ?: open.version, DslDocument(text))
+        documents[uri] = OpenDocument(params.textDocument.version ?: open.version, DslDocument(text, open.schema?.schema), open.schema)
         publishDiagnostics(uri)
     }
 
@@ -179,8 +232,28 @@ class DslLanguageServer(private val send: (String) -> Unit) {
     private fun publishDiagnostics(uri: String) {
         val open = documents[uri] ?: return
         val lines = open.document.lines
-        val diagnostics = open.document.problems.map { diagnostic(it, lines) }
+        val diagnostics = (listOfNotNull(schemaProblem(open)) + open.document.problems).map { diagnostic(it, lines) }
         notify("textDocument/publishDiagnostics", encode(PublishDiagnosticsParams.serializer(), PublishDiagnosticsParams(uri, open.version, diagnostics)))
+    }
+
+    /** A schema that cannot be used is a warning on the first line of the script, which is then not checked against it. */
+    private fun schemaProblem(open: OpenDocument): Problem? {
+        val schema = open.schema ?: return null
+        val error = schema.error ?: return null
+        val range = TextRange(0, open.document.lines.lineEnd(0))
+        return Problem(range, Severity.Warning, "The schema ${schema.path} is not used: $error", "schema")
+    }
+
+    private fun completion(params: CompletionParams): List<CompletionItem> {
+        val document = documents[params.textDocument.uri]?.document ?: return emptyList()
+        return document.completions(document.lines.offset(params.position.toLineColumn())).map { keyword ->
+            CompletionItem(
+                label = keyword.name,
+                // The kinds the highlighting gives them: a call with a block is a keyword, any other a function
+                kind = if (keyword.block != null) CompletionItemKind.KEYWORD else CompletionItemKind.FUNCTION,
+                documentation = keyword.description,
+            )
+        }
     }
 
     private fun diagnostic(problem: Problem, lines: LineIndex) = LspDiagnostic(
@@ -294,6 +367,7 @@ class DslLanguageServer(private val send: (String) -> Unit) {
         const val VERSION = "0.1.0"
 
         private val documentSymbolsSerializer = kotlinx.serialization.builtins.ListSerializer(LspDocumentSymbol.serializer())
+        private val completionItemsSerializer = kotlinx.serialization.builtins.ListSerializer(CompletionItem.serializer())
         private val foldingRangesSerializer = kotlinx.serialization.builtins.ListSerializer(LspFoldingRange.serializer())
     }
 }
