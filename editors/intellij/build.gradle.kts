@@ -48,6 +48,9 @@ kotlin {
 }
 
 intellijPlatform {
+    // The name of the folder of the plugin in the IDE, and in dsl-intellij.zip
+    projectName = "dsl-lang"
+
     pluginConfiguration {
         ideaVersion {
             sinceBuild = "261.26222"
