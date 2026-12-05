@@ -80,6 +80,7 @@ const config: Config = {
         { to: "/docs/schemas", label: "Schemas", position: "left" },
         { to: "/docs/editors", label: "Editors", position: "left" },
         { to: "/docs/libraries", label: "Libraries", position: "left" },
+        { to: "/playground", label: "Playground", position: "left" },
         {
           href: `${repository}/releases`,
           label: `v${version}`,
@@ -102,6 +103,7 @@ const config: Config = {
             { label: "Getting started", to: "/docs/getting-started" },
             { label: "The DSL", to: "/docs/language" },
             { label: "Schemas", to: "/docs/schemas" },
+            { label: "Playground", to: "/playground" },
           ],
         },
         {

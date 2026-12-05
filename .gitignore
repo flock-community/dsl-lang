@@ -23,3 +23,6 @@ editors/vscode/.vscode-test/
 npm/node_modules/
 npm/dist/
 *.tgz
+
+# Site: the checker of the playground, copied in by ./gradlew :playground:sitePlayground
+site/src/playground/dist/

@@ -272,11 +272,21 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
+      - name: Set up JDK
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
           cache-dependency-path: site/package-lock.json
+      # site/src/playground/dist/dsl-playground.js: what the playground runs in the browser
+      - name: Build the checker of the playground
+        run: ./gradlew :playground:sitePlayground
       # Only for the build that is published: every other build is for the address in docusaurus.config.ts
       - name: Ask GitHub Pages for the address of the site
         id: pages

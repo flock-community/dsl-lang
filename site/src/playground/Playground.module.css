@@ -1,0 +1,182 @@
+/* The colors of a code block of the site: those of VS Code, light and dark */
+.root {
+  --pg-background: #ffffff;
+  --pg-text: #1f2424;
+  --pg-muted: #6b7575;
+  --pg-border: #d5dada;
+  --pg-active-line: rgba(25, 29, 29, 0.05);
+  --pg-good: #1a7f37;
+  --pg-bad: #c62828;
+  --pg-comment: #008000;
+  --pg-string: #a31515;
+  --pg-number: #098658;
+  --pg-keyword: #0000ff;
+  --pg-function: #795e26;
+  --pg-namespace: #267f99;
+  --pg-class: #267f99;
+  --pg-parameter: #001080;
+
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 1rem;
+}
+
+[data-theme="dark"] .root {
+  --pg-background: #1e1e1e;
+  --pg-text: #d4d4d4;
+  --pg-muted: #8b9494;
+  --pg-border: #353d3d;
+  --pg-active-line: rgba(255, 255, 255, 0.05);
+  --pg-good: #56d364;
+  --pg-bad: #ff8a80;
+  --pg-comment: #6a9955;
+  --pg-string: #ce9178;
+  --pg-number: #b5cea8;
+  --pg-keyword: #569cd6;
+  --pg-function: #dcdcaa;
+  --pg-namespace: #4ec9b0;
+  --pg-class: #4ec9b0;
+  --pg-parameter: #9cdcfe;
+}
+
+@media (max-width: 996px) {
+  .root {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.pane {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border: 1px solid var(--pg-border);
+  border-radius: var(--ifm-global-radius);
+  overflow: hidden;
+  background: var(--pg-background);
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 2.75rem;
+  padding: 0.4rem 0.75rem;
+  border-bottom: 1px solid var(--pg-border);
+  background: var(--ifm-background-surface-color);
+}
+
+.title {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.file {
+  font-size: 0.8rem;
+}
+
+.reset {
+  margin-left: auto;
+  padding: 0.2rem 0.6rem;
+  border: 1px solid var(--pg-border);
+  border-radius: var(--ifm-global-radius);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+.reset:hover {
+  border-color: var(--ifm-color-primary);
+}
+
+.editor {
+  height: clamp(20rem, calc(100vh - 25rem), 60rem);
+}
+
+.feedback {
+  height: 8.5rem;
+  overflow-y: auto;
+  padding: 0.6rem 0.75rem;
+  border-top: 1px solid var(--pg-border);
+  background: var(--ifm-background-surface-color);
+  font-size: 0.85rem;
+}
+
+.feedback p {
+  margin: 0;
+}
+
+.good {
+  color: var(--pg-good);
+}
+
+.bad {
+  color: var(--pg-bad);
+}
+
+.problems {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.problem {
+  display: flex;
+  gap: 0.75rem;
+  width: 100%;
+  padding: 0.15rem 0.25rem;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.problem:hover {
+  background: var(--pg-active-line);
+}
+
+.place {
+  flex: none;
+  min-width: 3rem;
+  color: var(--pg-muted);
+  font-family: var(--ifm-font-family-monospace);
+}
+
+/* What the language server says a piece of the script is */
+.root :global(.dsl-comment) {
+  color: var(--pg-comment);
+}
+
+.root :global(.dsl-string) {
+  color: var(--pg-string);
+}
+
+.root :global(.dsl-number) {
+  color: var(--pg-number);
+}
+
+.root :global(.dsl-keyword) {
+  color: var(--pg-keyword);
+}
+
+.root :global(.dsl-function) {
+  color: var(--pg-function);
+}
+
+.root :global(.dsl-namespace) {
+  color: var(--pg-namespace);
+}
+
+.root :global(.dsl-class) {
+  color: var(--pg-class);
+}
+
+.root :global(.dsl-parameter),
+.root :global(.dsl-variable),
+.root :global(.dsl-property) {
+  color: var(--pg-parameter);
+}

@@ -137,9 +137,14 @@ export default function Home(): ReactNode {
                 <CodeBlock language="dsl" title="services.dsl">
                   {checked}
                 </CodeBlock>
-                <Link className="button button--primary" to="/docs/schemas">
-                  How a schema works
-                </Link>
+                <div className={styles.buttons}>
+                  <Link className="button button--primary" to="/docs/schemas">
+                    How a schema works
+                  </Link>
+                  <Link className="button button--secondary" to="/playground">
+                    Try it in the playground
+                  </Link>
+                </div>
               </div>
             </div>
           </div>
