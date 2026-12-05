@@ -279,6 +279,9 @@ class DslProblem internal constructor(
 
         /** A keyword without a keyword that the schema requires in its block. */
         const val MISSING_KEYWORD: String = Checker.MISSING_KEYWORD
+
+        /** A keyword for the second time in a block where the schema allows it once. */
+        const val REPEATED_KEYWORD: String = Checker.REPEATED_KEYWORD
     }
 
     /** The place and the message, such as `3:14: Missing ')' to end the arguments of the call`. */

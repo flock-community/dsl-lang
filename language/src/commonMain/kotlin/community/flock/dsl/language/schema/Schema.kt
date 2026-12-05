@@ -4,14 +4,15 @@ import kotlin.jvm.JvmOverloads
 
 /**
  * A keyword of a DSL. [block] names the keywords that may stand in its block, and is null when the keyword takes
- * no block. [required] names those of [block] that have to stand in it, at least once. What it takes as arguments
- * is free.
+ * no block. [required] names those of [block] that have to stand in it, at least once, and [single] those that may
+ * stand in it at most once: a keyword in both stands in it exactly once. What it takes as arguments is free.
  */
 data class Keyword @JvmOverloads constructor(
     val name: String,
     val block: List<String>? = null,
     val description: String? = null,
     val required: List<String> = emptyList(),
+    val single: List<String> = emptyList(),
 )
 
 /**
@@ -31,8 +32,10 @@ class Schema(val root: List<String>, keywords: List<Keyword>) {
         }
     }
 
-    /** The keywords that require a keyword that may not stand in their block, each with the name it requires. */
-    fun unsatisfiable(): List<Pair<String, String>> = keywords.values.flatMap { keyword ->
-        keyword.required.filter { it !in keyword.block.orEmpty() }.map { keyword.name to it }
+    /** The names in a required or single that are not in the block of that keyword, each with where it is named. */
+    fun outsideBlock(): List<Pair<String, String>> = keywords.values.flatMap { keyword ->
+        val block = keyword.block.orEmpty()
+        keyword.required.filter { it !in block }.map { "required of '${keyword.name}'" to it } +
+            keyword.single.filter { it !in block }.map { "single of '${keyword.name}'" to it }
     }
 }

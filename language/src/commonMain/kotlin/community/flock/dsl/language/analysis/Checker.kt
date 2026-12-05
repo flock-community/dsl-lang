@@ -22,7 +22,8 @@ data class Problem(
 /**
  * Finds the problems of a script: its syntax errors, such as a missing `)`, `}` or `"`, and with a [schema] also
  * the statements the schema does not allow. A statement is a call at the top of the file or in a block: it has to
- * be a keyword of the schema, in a place where the schema allows it, with the keywords it requires in its block.
+ * be a keyword of the schema, in a place where the schema allows it, with the keywords it requires in its block and no more than one
+ * of those it takes once.
  * Arguments are free, so they are not checked.
  * Without a schema it checks the syntax only: which functions there are is up to each DSL.
  */
@@ -70,6 +71,17 @@ class Checker(private val script: Script, private val schema: Schema? = null) {
                 if (missing.isNotEmpty()) {
                     error(callee.range, "'${keyword.name}' requires ${missing.joinToString(", ") { "'$it'" }} in its block", MISSING_KEYWORD)
                 }
+                val seen = mutableSetOf<String>()
+                for (child in block?.statements.orEmpty()) {
+                    val name = when (child) {
+                        is Call -> child.callee
+                        is NameReference -> child.identifier
+                        else -> continue
+                    }
+                    if (name.name in keyword.single && !seen.add(name.name)) {
+                        error(name.range, "'${name.name}' may stand in '${keyword.name}' only once", REPEATED_KEYWORD)
+                    }
+                }
             }
             if (block == null) continue
             if (keyword != null && keyword.block == null) {
@@ -97,5 +109,6 @@ class Checker(private val script: Script, private val schema: Schema? = null) {
         const val UNEXPECTED_BLOCK = "unexpected-block"
         const val UNEXPECTED_STATEMENT = "unexpected-statement"
         const val MISSING_KEYWORD = "missing-keyword"
+        const val REPEATED_KEYWORD = "repeated-keyword"
     }
 }

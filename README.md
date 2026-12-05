@@ -72,7 +72,7 @@ my-project/
   "keywords": {
     "byterails": { "block": ["kotlin", "pkg"] },
     "kotlin": { "description": "Allows what compiled Kotlin uses everywhere." },
-    "pkg": { "description": "A package, and what it may use.", "block": ["flat", "allow"], "required": ["allow"] },
+    "pkg": { "description": "A package, and what it may use.", "block": ["flat", "allow"], "required": ["allow"], "single": ["flat"] },
     "flat": {},
     "allow": {}
   }
@@ -83,6 +83,7 @@ my-project/
 - `keywords`: every keyword of the DSL, by name.
   - `block`: the keywords that may stand in its block. A keyword without `block` takes no block.
   - `required`: the keywords of `block` that have to stand in its block, at least once.
+  - `single`: the keywords of `block` that may stand in its block at most once.
   - `description`: shown with the keyword when it is completed.
 
 A script with a schema is a whitelist. Every statement, which is a call at the top of the script or in a block, has
@@ -97,14 +98,25 @@ byterails {
         flat { }              'flat' does not take a block
         allow("org.slf4j", transitive = true)
     }
-    pkg("web") { flat() }     'pkg' requires 'allow' in its block
+    pkg("web") {              'pkg' requires 'allow' in its block
+        flat()
+        flat()                'flat' may stand in 'pkg' only once
+    }
 }
 ```
 
 What a keyword takes between its parentheses is free: any number of arguments, of any kind, named or not. A
-keyword means the same wherever it stands. The schema does not say how often it may be used, only that a
-keyword of `required` is there at least once: directly in the block, not in a block inside it. A keyword that
-requires one and is written without a block misses it too.
+keyword means the same wherever it stands. How often it may be used is free, unless the keyword of the block says
+otherwise:
+
+| | The keyword stands in the block |
+|---|---|
+| in `required` | at least once |
+| in `single` | at most once |
+| in both | exactly once |
+
+Only what stands directly in the block counts, not what is in a block inside it. A keyword that requires one and
+is written without a block misses it too.
 
 Completion offers the keywords that fit where the cursor is: those of `root` at the top of the script, those of
 `block` in a block. It inserts the name; the arguments and the block are yours to type.
@@ -148,8 +160,8 @@ the folder of the `package.json` and then in the folders above it, which is wher
 The server reads the schema when a script is opened, and again when a schema, a `package.json` or the lock file of
 npm, pnpm or Yarn changes on disk, if the editor watches files for the server (VS Code does), or else when a script
 is saved. A schema that cannot be used, because
-it is not valid JSON, because it names a keyword that is not in `keywords` or because a keyword requires one that
-is not in its `block`, is a warning on the first line of the
+it is not valid JSON, because it names a keyword that is not in `keywords` or because a `required` or `single` names one
+that is not in the `block` of that keyword, is a warning on the first line of the
 script, which is then checked for syntax errors only. A script without a schema is checked for syntax errors
 only too, without a warning.
 

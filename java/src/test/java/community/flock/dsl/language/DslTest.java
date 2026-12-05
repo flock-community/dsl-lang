@@ -146,6 +146,14 @@ class DslTest {
         DslProblem problem = Dsl.parse("service { routes { } }", schema).getProblems().get(0);
         assertEquals("1:1: 'service' requires 'replicas' in its block", problem.toString());
         assertEquals(DslProblem.MISSING_KEYWORD, problem.getCode());
+
+        Schema once = new Schema(List.of("service"), List.of(
+                new Keyword("service", List.of("replicas"), null, List.of("replicas"), List.of("replicas")),
+                new Keyword("replicas")));
+        assertTrue(Dsl.parse("service { replicas(3) }", once).isValid());
+        DslProblem repeated = Dsl.parse("service { replicas(3); replicas(4) }", once).getProblems().get(0);
+        assertEquals("1:24: 'replicas' may stand in 'service' only once", repeated.toString());
+        assertEquals(DslProblem.REPEATED_KEYWORD, repeated.getCode());
     }
 
     @Test

@@ -16,7 +16,7 @@ internal val rules = Schema(
         Keyword("flat"),
         Keyword("allow", description = "What the package may use"),
         Keyword("empty", block = emptyList()),
-        Keyword("service", block = listOf("replicas", "routes", "kotlin"), required = listOf("replicas", "routes")),
+        Keyword("service", block = listOf("replicas", "routes", "kotlin"), required = listOf("replicas", "routes"), single = listOf("routes", "kotlin")),
         Keyword("replicas"),
         Keyword("routes"),
     ),
@@ -144,6 +144,24 @@ class SchemaCheckerTest {
     }
 
     @Test
+    fun a_single_keyword_stands_in_the_block_at_most_once() {
+        val schema = Schema(listOf("service"), rules.keywords.values.toList())
+        fun problems(text: String) = DslDocument(text, schema).problems.map {
+            "${it.range.start}: ${it.code}: ${it.message}"
+        }
+        // kotlin is single and not required: none is fine, and so is one in each of two blocks
+        assertEquals(emptyList(), problems("service {\n    routes\n    replicas(1)\n}\nservice {\n    kotlin()\n    routes\n    replicas(1)\n}"))
+        val text = "service {\n    routes\n    replicas(1)\n    routes()\n    kotlin\n    routes\n}"
+        assertEquals(
+            listOf(
+                "${text.indexOf("routes()")}: repeated-keyword: 'routes' may stand in 'service' only once",
+                "${text.lastIndexOf("routes")}: repeated-keyword: 'routes' may stand in 'service' only once",
+            ),
+            problems(text),
+        )
+    }
+
+    @Test
     fun syntax_errors_are_reported_next_to_those_of_the_schema() {
         assertEquals(listOf("unknown-keyword", "syntax"), DslDocument("rules {\n    nope(\"x\"\n}", rules).problems.map { it.code })
     }
@@ -156,9 +174,12 @@ class SchemaCheckerTest {
     }
 
     @Test
-    fun what_a_schema_requires_but_does_not_allow() {
-        val schema = Schema(listOf("a"), listOf(Keyword("a", block = listOf("b"), required = listOf("b", "c")), Keyword("b", required = listOf("a")), Keyword("c")))
-        assertEquals(listOf("a" to "c", "b" to "a"), schema.unsatisfiable())
-        assertEquals(emptyList(), rules.unsatisfiable())
+    fun what_a_schema_requires_or_takes_once_but_does_not_allow() {
+        val schema = Schema(
+            listOf("a"),
+            listOf(Keyword("a", block = listOf("b"), required = listOf("b", "c"), single = listOf("b", "a")), Keyword("b", required = listOf("a")), Keyword("c")),
+        )
+        assertEquals(listOf("required of 'a'" to "c", "single of 'a'" to "a", "required of 'b'" to "a"), schema.outsideBlock())
+        assertEquals(emptyList(), rules.outsideBlock())
     }
 }

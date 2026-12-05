@@ -42,7 +42,7 @@ my-project/
   "keywords": {
     "byterails": { "block": ["kotlin", "pkg"] },
     "kotlin": { "description": "Allows what compiled Kotlin uses everywhere." },
-    "pkg": { "description": "A package, and what it may use.", "block": ["flat", "allow"], "required": ["allow"] },
+    "pkg": { "description": "A package, and what it may use.", "block": ["flat", "allow"], "required": ["allow"], "single": ["flat"] },
     "flat": {},
     "allow": {}
   }
@@ -55,6 +55,7 @@ my-project/
 | `keywords` | Every keyword of the DSL, by name. |
 | `keywords.<name>.block` | The keywords that may stand in its block. A keyword without `block` takes no block. |
 | `keywords.<name>.required` | The keywords of `block` that have to stand in its block, at least once. |
+| `keywords.<name>.single` | The keywords of `block` that may stand in its block at most once. |
 | `keywords.<name>.description` | Shown with the keyword when it is completed. |
 
 ## What is checked
@@ -71,14 +72,25 @@ byterails {
         flat { }              // 'flat' does not take a block
         allow("org.slf4j", transitive = true)
     }
-    pkg("web") { flat() }     // 'pkg' requires 'allow' in its block
+    pkg("web") {              // 'pkg' requires 'allow' in its block
+        flat()
+        flat()                // 'flat' may stand in 'pkg' only once
+    }
 }
 ```
 
 What a keyword takes between its parentheses is free: any number of arguments, of any kind, named or not. A
-keyword means the same wherever it stands. The schema does not say how often it may be used, only that a
-keyword of `required` is there at least once: directly in the block, not in a block inside it. A keyword that
-requires one and is written without a block misses it too.
+keyword means the same wherever it stands. How often it may be used is free, unless the keyword of the block says
+otherwise:
+
+| | The keyword stands in the block |
+|---|---|
+| in `required` | at least once |
+| in `single` | at most once |
+| in both | exactly once |
+
+Only what stands directly in the block counts, not what is in a block inside it. A keyword that requires one and
+is written without a block misses it too.
 
 ## Completion
 
@@ -87,8 +99,8 @@ Completion offers the keywords that fit where the cursor is: those of `root` at 
 
 ## A schema that cannot be used
 
-A schema that is not valid JSON, that names a keyword that is not in `keywords`, or in which a keyword requires
-one that is not in its `block`, is a warning on the first line
+A schema that is not valid JSON, that names a keyword that is not in `keywords`, or in which a `required` or `single`
+names one that is not in the `block` of that keyword, is a warning on the first line
 of the script, which is then checked for syntax errors only. A script without a schema is checked for syntax errors
 only too, without a warning.
 
