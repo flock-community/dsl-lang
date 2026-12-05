@@ -276,7 +276,13 @@ for (DslCall service : file.calls("service")) {
 - Every value has its `getRange()`, with lines and columns that count from 1, and its `getSource()`, how it is
   written in the script. `getComments()` gives the comments of a file.
 
-From Kotlin it is the same library; `parseDsl(text)` is there next to `Dsl.parse`.
+- `Dsl.parse(text, schema)` and `Dsl.parse(path, schema)` check the script against a [schema](#schemas) as well, as
+  the language server does: a statement that is not a keyword of the schema, or one in a block where it does not
+  belong, is one of the problems, and `getCode()` tells which kind each is. The schema is a `Schema` made in code,
+  `new Schema(List.of("service"), List.of(new Keyword("service", List.of("replicas")), new Keyword("replicas")))`:
+  the library has no dependencies, so it does not read the JSON file.
+
+From Kotlin it is the same library; `parseDsl(text)` and `parseDsl(text, schema)` are there next to `Dsl.parse`.
 
 ### npm
 

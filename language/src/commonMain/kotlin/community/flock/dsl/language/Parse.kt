@@ -2,6 +2,7 @@ package community.flock.dsl.language
 
 import community.flock.dsl.language.analysis.Checker
 import community.flock.dsl.language.analysis.Severity
+import community.flock.dsl.language.schema.Schema
 import community.flock.dsl.language.syntax.Block
 import community.flock.dsl.language.syntax.Call
 import community.flock.dsl.language.syntax.Expression
@@ -16,12 +17,14 @@ import community.flock.dsl.language.syntax.TokenKind
 import kotlin.jvm.JvmSynthetic
 
 /**
- * Parses the text of a script. It never fails: see [DslFile.problems]. From Java, use `Dsl.parse`.
+ * Parses the text of a script. It never fails: see [DslFile.problems]. With a [schema] of the DSL the script is
+ * checked against it as well, as the language server does: a statement that is not a keyword of the schema, or
+ * that stands where the schema does not allow it, is one of the problems. From Java, use `Dsl.parse`.
  */
 @JvmSynthetic
-fun parseDsl(text: String): DslFile = Reader(text).file()
+fun parseDsl(text: String, schema: Schema? = null): DslFile = Reader(text, schema).file()
 
-private class Reader(private val text: String) {
+private class Reader(private val text: String, private val schema: Schema?) {
     private val lines = LineIndex(text)
 
     fun file(): DslFile {
@@ -34,7 +37,7 @@ private class Reader(private val text: String) {
                 val content = if (block) token.text.removePrefix("/*").removeSuffix("*/") else token.text.removePrefix("//")
                 DslComment(content.trim(), block, range(token.range), token.text)
             },
-            problems = Checker(script).check().map { DslProblem(it.message, severity(it.severity), range(it.range)) },
+            problems = Checker(script, schema).check().map { DslProblem(it.message, severity(it.severity), range(it.range), it.code) },
         )
     }
 

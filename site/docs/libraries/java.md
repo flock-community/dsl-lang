@@ -101,4 +101,36 @@ written in the script.
 
 ## Kotlin
 
-From Kotlin it is the same library; `parseDsl(text)` is there next to `Dsl.parse`.
+## Checking against a schema
+
+A [schema](../schemas/index.md) says which keywords a DSL has and which of them go in the block of which. The language server checks
+a script against it in an editor; `Dsl.parse` does the same when it gets one, so an application refuses what the
+editor marks, in the same words.
+
+```java
+import community.flock.dsl.language.schema.Keyword;
+import community.flock.dsl.language.schema.Schema;
+
+Schema schema = new Schema(List.of("service"), List.of(
+    new Keyword("service", List.of("replicas", "routes"), "A service."),   // name, block, description
+    new Keyword("replicas"),                                               // takes no block
+    new Keyword("routes", List.of("post")),
+    new Keyword("post")));
+
+DslFile file = Dsl.parse(Path.of("services.dsl"), schema);
+for (DslProblem problem : file.getProblems()) {
+    System.err.println(problem);    // 2:5: Unknown keyword 'replica'. Allowed here: replicas, routes
+}
+```
+
+- `Dsl.parse(text, schema)`, `Dsl.parse(path, schema)` and `Dsl.parse(path, charset, schema)` add to the problems
+  every statement that is not a keyword of the schema or that stands where the schema does not allow it. `isValid()`
+  and `requireValid()` go by all of them.
+- `getCode()` of a problem tells what kind it is: `DslProblem.SYNTAX`, `UNKNOWN_KEYWORD`, `MISPLACED_KEYWORD`,
+  `UNEXPECTED_BLOCK` or `UNEXPECTED_STATEMENT`. `isSyntax()` is true for the first, which is the only one without a
+  schema.
+- What a keyword takes between its parentheses is free, with a schema too: that is for the application to check.
+- The library does not read the JSON file of a schema: it has no dependencies, so it has no JSON parser. An
+  application makes the `Schema` in code, and can write the JSON for the editor from the same keywords.
+
+From Kotlin it is the same library; `parseDsl(text)` and `parseDsl(text, schema)` are there next to `Dsl.parse`.
