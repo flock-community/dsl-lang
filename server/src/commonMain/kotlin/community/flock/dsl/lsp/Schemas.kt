@@ -31,7 +31,7 @@ class SchemaSource(val path: String, val text: String, val schema: Schema?, val 
  *   "root": ["byterails"],
  *   "keywords": {
  *     "byterails": { "block": ["pkg"] },
- *     "pkg": { "block": ["allow"], "description": "A package and what it may use" },
+ *     "pkg": { "block": ["allow"], "required": ["allow"], "description": "A package and what it may use" },
  *     "allow": {}
  *   }
  * }
@@ -42,7 +42,7 @@ class Schemas(private val read: (path: String) -> String?) {
     private class SchemaFile(val root: List<String>, val keywords: Map<String, KeywordFile>)
 
     @Serializable
-    private class KeywordFile(val block: List<String>? = null, val description: String? = null)
+    private class KeywordFile(val block: List<String>? = null, val description: String? = null, val required: List<String> = emptyList())
 
     private val json = Json { ignoreUnknownKeys = true }
 
@@ -106,11 +106,14 @@ class Schemas(private val read: (path: String) -> String?) {
         } catch (e: IllegalArgumentException) {
             return SchemaSource(path, text, null, e.message?.lineSequence()?.firstOrNull()?.trim() ?: "it is not a schema")
         }
-        val schema = Schema(file.root, file.keywords.map { (name, keyword) -> Keyword(name, keyword.block, keyword.description) })
+        val schema = Schema(file.root, file.keywords.map { (name, keyword) -> Keyword(name, keyword.block, keyword.description, keyword.required) })
         val undefined = schema.undefined()
         if (undefined.isNotEmpty()) {
             val (where, name) = undefined.first()
             return SchemaSource(path, text, null, "$where names '$name', which is not in keywords")
+        }
+        schema.unsatisfiable().firstOrNull()?.let { (keyword, name) ->
+            return SchemaSource(path, text, null, "'$keyword' requires '$name', which is not in its block")
         }
         return SchemaSource(path, text, schema, null)
     }

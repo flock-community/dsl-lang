@@ -16,6 +16,9 @@ internal val rules = Schema(
         Keyword("flat"),
         Keyword("allow", description = "What the package may use"),
         Keyword("empty", block = emptyList()),
+        Keyword("service", block = listOf("replicas", "routes", "kotlin"), required = listOf("replicas", "routes")),
+        Keyword("replicas"),
+        Keyword("routes"),
     ),
 )
 
@@ -116,6 +119,31 @@ class SchemaCheckerTest {
     }
 
     @Test
+    fun a_keyword_that_is_required_has_to_stand_in_the_block() {
+        val schema = Schema(listOf("service"), rules.keywords.values.toList())
+        fun problems(text: String) = DslDocument(text, schema).problems.map {
+            "${text.substring(it.range.start, it.range.end)}: ${it.code}: ${it.message}"
+        }
+        assertEquals(emptyList(), problems("service {\n    routes\n    replicas(3)\n    replicas\n}"))
+        assertEquals(
+            listOf("service: missing-keyword: 'service' requires 'routes' in its block"),
+            problems("service {\n    replicas(3)\n    kotlin()\n}"),
+        )
+        assertEquals(
+            listOf("service: missing-keyword: 'service' requires 'replicas', 'routes' in its block"),
+            problems("service(\"orders\")"),
+        )
+        // In a block of another keyword it does not count
+        assertEquals(
+            listOf(
+                "service: missing-keyword: 'service' requires 'replicas' in its block",
+                "{: unexpected-block: 'routes' does not take a block",
+            ),
+            problems("service {\n    routes { replicas(3) }\n}"),
+        )
+    }
+
+    @Test
     fun syntax_errors_are_reported_next_to_those_of_the_schema() {
         assertEquals(listOf("unknown-keyword", "syntax"), DslDocument("rules {\n    nope(\"x\"\n}", rules).problems.map { it.code })
     }
@@ -125,5 +153,12 @@ class SchemaCheckerTest {
         val schema = Schema(listOf("a", "b"), listOf(Keyword("a", block = listOf("a", "c"))))
         assertEquals(listOf("root" to "b", "the block of 'a'" to "c"), schema.undefined())
         assertEquals(emptyList(), rules.undefined())
+    }
+
+    @Test
+    fun what_a_schema_requires_but_does_not_allow() {
+        val schema = Schema(listOf("a"), listOf(Keyword("a", block = listOf("b"), required = listOf("b", "c")), Keyword("b", required = listOf("a")), Keyword("c")))
+        assertEquals(listOf("a" to "c", "b" to "a"), schema.unsatisfiable())
+        assertEquals(emptyList(), rules.unsatisfiable())
     }
 }

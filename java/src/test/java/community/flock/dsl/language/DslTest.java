@@ -137,6 +137,18 @@ class DslTest {
     }
 
     @Test
+    void aSchemaSaysWhichKeywordsAreRequired() {
+        Schema schema = new Schema(List.of("service"), List.of(
+                new Keyword("service", List.of("replicas", "routes"), "A service.", List.of("replicas")),
+                new Keyword("replicas"),
+                new Keyword("routes", List.of())));
+        assertTrue(Dsl.parse("service { replicas(3) }", schema).isValid());
+        DslProblem problem = Dsl.parse("service { routes { } }", schema).getProblems().get(0);
+        assertEquals("1:1: 'service' requires 'replicas' in its block", problem.toString());
+        assertEquals(DslProblem.MISSING_KEYWORD, problem.getCode());
+    }
+
+    @Test
     void aFileIsCheckedAgainstASchema(@TempDir Path directory) throws IOException {
         Schema schema = new Schema(List.of("name"), List.of(new Keyword("name")));
         Path script = Files.writeString(directory.resolve("names.dsl"), "name(\"café\")\nnam(\"thé\")");

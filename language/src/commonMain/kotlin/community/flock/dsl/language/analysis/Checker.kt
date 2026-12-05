@@ -22,7 +22,8 @@ data class Problem(
 /**
  * Finds the problems of a script: its syntax errors, such as a missing `)`, `}` or `"`, and with a [schema] also
  * the statements the schema does not allow. A statement is a call at the top of the file or in a block: it has to
- * be a keyword of the schema, in a place where the schema allows it. Arguments are free, so they are not checked.
+ * be a keyword of the schema, in a place where the schema allows it, with the keywords it requires in its block.
+ * Arguments are free, so they are not checked.
  * Without a schema it checks the syntax only: which functions there are is up to each DSL.
  */
 class Checker(private val script: Script, private val schema: Schema? = null) {
@@ -56,7 +57,21 @@ class Checker(private val script: Script, private val schema: Schema? = null) {
                     error(callee.range, "'${keyword.name}' is not allowed $where" + allowedHere(allowed), MISPLACED_KEYWORD)
                 }
             }
-            val block = (statement as? Call)?.lambda ?: continue
+            val block = (statement as? Call)?.lambda
+            if (keyword != null) {
+                val written = block?.statements.orEmpty().mapNotNull {
+                    when (it) {
+                        is Call -> it.callee.name
+                        is NameReference -> it.identifier.name
+                        else -> null
+                    }
+                }
+                val missing = keyword.required.filter { it !in written }
+                if (missing.isNotEmpty()) {
+                    error(callee.range, "'${keyword.name}' requires ${missing.joinToString(", ") { "'$it'" }} in its block", MISSING_KEYWORD)
+                }
+            }
+            if (block == null) continue
             if (keyword != null && keyword.block == null) {
                 error(TextRange.at(block.range.start, 1), "'${keyword.name}' does not take a block", UNEXPECTED_BLOCK)
             }
@@ -81,5 +96,6 @@ class Checker(private val script: Script, private val schema: Schema? = null) {
         const val MISPLACED_KEYWORD = "misplaced-keyword"
         const val UNEXPECTED_BLOCK = "unexpected-block"
         const val UNEXPECTED_STATEMENT = "unexpected-statement"
+        const val MISSING_KEYWORD = "missing-keyword"
     }
 }

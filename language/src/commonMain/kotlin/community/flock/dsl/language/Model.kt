@@ -276,6 +276,9 @@ class DslProblem internal constructor(
 
         /** A statement that is not a call or a name, such as a string, where the schema wants a keyword. */
         const val UNEXPECTED_STATEMENT: String = Checker.UNEXPECTED_STATEMENT
+
+        /** A keyword without a keyword that the schema requires in its block. */
+        const val MISSING_KEYWORD: String = Checker.MISSING_KEYWORD
     }
 
     /** The place and the message, such as `3:14: Missing ')' to end the arguments of the call`. */

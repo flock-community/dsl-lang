@@ -121,6 +121,17 @@ class SchemaTest {
     }
 
     @Test
+    fun a_keyword_the_schema_requires_in_a_block_is_missed() {
+        initialize()
+        files["/project/.dsl/byterails.json"] =
+            """{"root":["rules"],"keywords":{"rules":{"block":["pkg"]},"pkg":{"block":["allow"],"required":["allow"]},"allow":{}}}"""
+        assertEquals(
+            listOf("2:4 missing-keyword: 'pkg' requires 'allow' in its block"),
+            open("rules {\n    pkg(\"api\") { allow(\"x\") }\n    pkg(\"web\") { }\n}"),
+        )
+    }
+
+    @Test
     fun a_schema_that_cannot_be_used_is_a_warning_and_the_script_is_not_checked() {
         initialize()
         val text = "// Rules\nanything { goes() }"
@@ -131,6 +142,12 @@ class SchemaTest {
         files["/project/.dsl/byterails.json"] = """{"root":["rules"],"keywords":{"rules":{"block":["pkgs"]}}}"""
         assertEquals(
             listOf("0:0 schema: The schema /project/.dsl/byterails.json is not used: the block of 'rules' names 'pkgs', which is not in keywords"),
+            notify("textDocument/didSave", """{"textDocument":{"uri":"$uri"}}""").single().diagnostics,
+        )
+
+        files["/project/.dsl/byterails.json"] = """{"root":["rules"],"keywords":{"rules":{"block":["pkg"],"required":["allow"]},"pkg":{},"allow":{}}}"""
+        assertEquals(
+            listOf("0:0 schema: The schema /project/.dsl/byterails.json is not used: 'rules' requires 'allow', which is not in its block"),
             notify("textDocument/didSave", """{"textDocument":{"uri":"$uri"}}""").single().diagnostics,
         )
 
