@@ -113,7 +113,7 @@ import community.flock.dsl.language.schema.Schema;
 
 Schema schema = new Schema(List.of("service"), List.of(
     new Keyword("service", List.of("replicas", "routes"), "A service."),   // name, block, description
-    new Keyword("replicas"),                                               // takes no block
+    new Keyword("replicas", null, null, List.of("number")),                // and arguments, for completion
     new Keyword("routes", List.of("post")),
     new Keyword("post")));
 

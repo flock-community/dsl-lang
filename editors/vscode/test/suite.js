@@ -81,6 +81,9 @@ exports.run = async function () {
     'vscode.executeCompletionItemProvider', document.uri, new vscode.Position(5, 8))
   const keywords = completions.items.filter((item) => item.kind === vscode.CompletionItemKind.Function).map((item) => item.label)
   assert.deepEqual(keywords, ['get', 'post'])
+  // A keyword is written with its parentheses, and with the quotes of a string
+  const get = completions.items.find((item) => item.label === 'get')
+  assert.equal(get.insertText.value, 'get("$1")')
   console.log(`completion: ${keywords.join(', ')}`)
 
   // A call that is not a keyword of the schema, before line 6
