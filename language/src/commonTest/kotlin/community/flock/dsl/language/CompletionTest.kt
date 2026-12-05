@@ -29,6 +29,20 @@ class CompletionTest {
     }
 
     @Test
+    fun the_keywords_the_block_requires() {
+        fun required(text: String): List<String> {
+            val offset = text.indexOf('|')
+            return DslDocument(text.removeRange(offset, offset + 1), rules).completions(offset).filter { it.required }.map { it.name }
+        }
+        assertEquals(listOf("replicas", "routes", "kotlin"), at("service { | }"))
+        assertEquals(listOf("replicas", "routes"), required("service { | }"))
+        // Also when it is there already: it is of the block that it is required
+        assertEquals(listOf("replicas", "routes"), required("service {\n    routes\n    |\n}"))
+        assertEquals(emptyList(), required("rules { | }"))
+        assertEquals(emptyList(), required("|"))
+    }
+
+    @Test
     fun while_a_name_is_typed_or_changed() {
         assertEquals(listOf("pkg", "flat", "allow"), at("rules {\n    pkg(\"api\") {\n        al|\n    }\n}"))
         assertEquals(listOf("kotlin", "pkg", "slice"), at("rules {\n    pk|g(\"api\") { }\n}"))

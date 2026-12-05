@@ -119,7 +119,20 @@ data class FoldingRange(val startLine: Int, val endLine: Int, val kind: String? 
 data class CompletionParams(val textDocument: TextDocumentIdentifier, val position: Position)
 
 @Serializable
-data class CompletionItem(val label: String, val kind: Int, val documentation: String? = null)
+data class CompletionItem(
+    val label: String,
+    val kind: Int,
+    val documentation: String? = null,
+    /** Shown next to the label. */
+    val detail: String? = null,
+    /** The same, for a client that shows this instead: since 3.17. */
+    val labelDetails: CompletionItemLabelDetails? = null,
+    /** What the client sorts by, in the place of the label. */
+    val sortText: String? = null,
+)
+
+@Serializable
+data class CompletionItemLabelDetails(val description: String? = null)
 
 object CompletionItemKind {
     const val FUNCTION = 3

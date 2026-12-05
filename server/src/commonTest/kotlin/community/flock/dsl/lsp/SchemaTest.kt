@@ -121,6 +121,21 @@ class SchemaTest {
     }
 
     @Test
+    fun completion_shows_the_keywords_a_block_requires_and_has_them_first() {
+        initialize()
+        files["/project/.dsl/byterails.json"] =
+            """{"root":["rules"],"keywords":{"rules":{"block":["pkg"]},"pkg":{"block":["flat","allow"],"required":["allow"]},"allow":{},"flat":{}}}"""
+        open("rules {\n    pkg(\"api\") {  }\n}")
+        val (flat, allow) = complete(1, 16)
+        assertEquals("allow", allow.getValue("label").jsonPrimitive.content)
+        assertEquals("required", allow.getValue("detail").jsonPrimitive.content)
+        assertEquals("required", allow.getValue("labelDetails").jsonObject.getValue("description").jsonPrimitive.content)
+        assertNull(flat["detail"])
+        assertNull(flat["labelDetails"])
+        assertTrue(allow.getValue("sortText").jsonPrimitive.content < flat.getValue("sortText").jsonPrimitive.content)
+    }
+
+    @Test
     fun a_keyword_the_schema_requires_in_a_block_is_missed() {
         initialize()
         files["/project/.dsl/byterails.json"] =

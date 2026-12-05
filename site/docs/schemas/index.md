@@ -95,7 +95,8 @@ is written without a block misses it too.
 ## Completion
 
 Completion offers the keywords that fit where the cursor is: those of `root` at the top of the script, those of
-`block` in a block. It inserts the name; the arguments and the block are yours to type.
+`block` in a block. It inserts the name; the arguments and the block are yours to type. A keyword that the block requires is
+shown as `required`, and those come first in the list.
 
 ## A schema that cannot be used
 
