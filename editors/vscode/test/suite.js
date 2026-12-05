@@ -1,4 +1,4 @@
-// Runs in VS Code: opens test/example.dsl and checks what the language server says about it.
+// Runs in VS Code: opens test/example.dsl and checks what the language server says about it, also from its schema.
 const assert = require('node:assert/strict')
 const path = require('node:path')
 const vscode = require('vscode')
@@ -75,4 +75,20 @@ exports.run = async function () {
     vscode.languages.getDiagnostics(document.uri).find((d) => d.code === 'syntax'))
   assert.equal(diagnostic.range.start.line, 2)
   console.log(`diagnostic: ${diagnostic.message}`)
+
+  // test/.dsl/example.json is the schema of example.dsl: it says what fits in the block of routes on line 6
+  const completions = await vscode.commands.executeCommand(
+    'vscode.executeCompletionItemProvider', document.uri, new vscode.Position(5, 8))
+  const keywords = completions.items.filter((item) => item.kind === vscode.CompletionItemKind.Function).map((item) => item.label)
+  assert.deepEqual(keywords, ['get', 'post'])
+  console.log(`completion: ${keywords.join(', ')}`)
+
+  // A call that is not a keyword of the schema, before line 6
+  const insert = new vscode.WorkspaceEdit()
+  insert.insert(document.uri, new vscode.Position(5, 0), '        put("/orders")\n')
+  assert.ok(await vscode.workspace.applyEdit(insert))
+  const unknown = await waitFor('diagnostic of the schema', () =>
+    vscode.languages.getDiagnostics(document.uri).find((d) => d.code === 'unknown-keyword'))
+  assert.equal(unknown.message, "Unknown keyword 'put'. Allowed here: get, post")
+  console.log(`diagnostic: ${unknown.message}`)
 }
