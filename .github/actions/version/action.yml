@@ -50,8 +50,4 @@ runs:
 
           echo "RC release: $RC_VERSION (branch: $BRANCH)"
           echo "version=$RC_VERSION" >> $GITHUB_OUTPUT
-
-          # Create a traceability tag
-          git tag "v${RC_VERSION}"
-          git push origin "v${RC_VERSION}"
         fi

@@ -85,6 +85,23 @@ val generateSample = tasks.register("generateSample") {
     }
 }
 
+// The version the server reports to an editor is the one of the build, which the pipeline sets
+val generateVersion = tasks.register("generateVersion") {
+    val version = project.version.toString()
+    val output = layout.buildDirectory.dir("generated/version/kotlin")
+    inputs.property("version", version)
+    outputs.dir(output)
+    doLast {
+        val file = output.get().file("community/flock/dsl/lsp/Version.kt").asFile
+        file.parentFile.mkdirs()
+        file.writeText("package community.flock.dsl.lsp\n\n/** The version of this build */\nconst val VERSION: String = \"$version\"\n")
+    }
+}
+
+kotlin.sourceSets.commonMain {
+    kotlin.srcDir(generateVersion)
+}
+
 kotlin.sourceSets.commonTest {
     kotlin.srcDir(generateSample)
 }

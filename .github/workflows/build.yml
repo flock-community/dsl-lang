@@ -3,8 +3,9 @@ name: Build
 # The same setup as wirespec: every push and pull request is built and tested, and a GitHub release with a tag
 # v{major}.{minor}.{patch} publishes the VS Code extension and the IntelliJ plugin, adds the builds of the
 # language server and the plugin to the release, and publishes the libraries to Maven Central and npm.
-# A release of main publishes that version; a release of another branch gets an RC version, of which only the
-# libraries are published. A push to main also publishes the documentation site, in site/, to GitHub Pages.
+# A release of main publishes that version, and the documentation site, in site/, to GitHub Pages; a release of
+# another branch gets an RC version, of which only the libraries are published.
+# The version job is where every version number comes from: the builds, the packages and the site all get its output.
 
 on:
   push:
@@ -19,9 +20,50 @@ concurrency:
 
 jobs:
 
+  # The one place a version number comes from. A release gives the version of its tag (an RC version for another
+  # branch than main); every other build is 0.0.0-SNAPSHOT.
+  version:
+
+    runs-on: ubuntu-latest
+
+    outputs:
+      version: ${{ steps.version.outputs.version || steps.snapshot.outputs.version }}
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: version
+        name: Generate version
+        if: github.event_name == 'release'
+        uses: ./.github/actions/version
+        with:
+          version: ${{ github.event.release.tag_name }}
+          branch: ${{ github.event.release.target_commitish }}
+      - id: snapshot
+        name: Use the snapshot version
+        if: github.event_name != 'release'
+        run: echo "version=0.0.0-SNAPSHOT" >> "$GITHUB_OUTPUT"
+      # Orca reads orca-plugin.json from the tagged commit itself, so the pipeline cannot set that one
+      - name: Compare the version of the Orca plugin
+        if: github.event_name == 'release' && !contains(steps.version.outputs.version, '-RC.')
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          ORCA="$(jq -r .version orca-plugin.json)"
+          if [[ "$ORCA" != "$VERSION" ]]; then
+            echo "::warning file=orca-plugin.json::orca-plugin.json has version $ORCA, the release is $VERSION: Orca lists this release as $ORCA"
+          fi
+
   build:
 
     runs-on: ubuntu-latest
+
+    needs:
+      - version
+
+    env:
+      VERSION: ${needs.version.outputs.version}
 
     steps:
       - uses: actions/checkout@v4
@@ -39,7 +81,7 @@ jobs:
         uses: ./.github/actions/konan-cache
       # The IntelliJ plugin has a job of its own: it downloads the IDEs it is built and verified against
       - name: Build and test on the JVM, Node.js and Linux native
-        run: ./gradlew build -x :intellij:build
+        run: ./gradlew -Pversion="$VERSION" build -x :intellij:build
       - name: Smoke test the JVM, Node.js and Linux builds of the server
         run: |
           node tools/lsp-smoke-test.mjs -- java -jar server/build/libs/dsl-lsp.jar
@@ -78,6 +120,12 @@ jobs:
 
     runs-on: macos-latest
 
+    needs:
+      - version
+
+    env:
+      VERSION: ${needs.version.outputs.version}
+
     steps:
       - uses: actions/checkout@v4
       - name: Set up JDK
@@ -93,7 +141,7 @@ jobs:
       - name: Cache Kotlin/Native toolchain
         uses: ./.github/actions/konan-cache
       - name: Run macOS native tests
-        run: ./gradlew macosArm64Test :server:linkReleaseExecutableMacosArm64
+        run: ./gradlew -Pversion="$VERSION" macosArm64Test :server:linkReleaseExecutableMacosArm64
       - name: Smoke test the macOS build of the server
         run: node tools/lsp-smoke-test.mjs -- server/build/bin/macosArm64/releaseExecutable/dsl-lsp.kexe
       - name: Collect the language server build
@@ -111,6 +159,12 @@ jobs:
 
     runs-on: windows-latest
 
+    needs:
+      - version
+
+    env:
+      VERSION: ${needs.version.outputs.version}
+
     steps:
       - uses: actions/checkout@v4
       - name: Set up JDK
@@ -127,7 +181,7 @@ jobs:
         uses: ./.github/actions/konan-cache
       - name: Run Windows native tests
         shell: bash
-        run: ./gradlew mingwX64Test :server:linkReleaseExecutableMingwX64
+        run: ./gradlew -Pversion="$VERSION" mingwX64Test :server:linkReleaseExecutableMingwX64
       - name: Smoke test the Windows build of the server
         shell: bash
         run: node tools/lsp-smoke-test.mjs -- server/build/bin/mingwX64/releaseExecutable/dsl-lsp.exe
@@ -147,6 +201,12 @@ jobs:
 
     runs-on: ubuntu-latest
 
+    needs:
+      - version
+
+    env:
+      VERSION: ${needs.version.outputs.version}
+
     steps:
       - uses: actions/checkout@v4
       - name: Set up JDK
@@ -160,7 +220,7 @@ jobs:
         with:
           node-version: 22
       - name: Build the language server for VS Code
-        run: ./gradlew :server:vscodeServer
+        run: ./gradlew -Pversion="$VERSION" :server:vscodeServer
       - name: Test and package the VS Code extension
         working-directory: editors/vscode
         run: |
@@ -177,6 +237,12 @@ jobs:
 
     runs-on: ubuntu-latest
 
+    needs:
+      - version
+
+    env:
+      VERSION: ${needs.version.outputs.version}
+
     steps:
       - uses: actions/checkout@v4
       - name: Set up JDK
@@ -192,9 +258,9 @@ jobs:
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
           df -h /
       - name: Build and test the IntelliJ plugin
-        run: ./gradlew :intellij:build
+        run: ./gradlew -Pversion="$VERSION" :intellij:build
       - name: Verify the plugin against the oldest and the newest IDE it is for
-        run: ./gradlew :intellij:verifyPlugin
+        run: ./gradlew -Pversion="$VERSION" :intellij:verifyPlugin
       - name: Archive the IntelliJ plugin
         uses: actions/upload-artifact@v4
         with:
@@ -205,6 +271,9 @@ jobs:
   site:
 
     runs-on: ubuntu-latest
+
+    needs:
+      - version
 
     # Reads where GitHub Pages serves the site
     permissions:
@@ -218,14 +287,16 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: site/package-lock.json
-      # Only for the build that is published: a pull request is built for the address in docusaurus.config.ts
+      # Only for the build that is published: every other build is for the address in docusaurus.config.ts
       - name: Ask GitHub Pages for the address of the site
         id: pages
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        if: ${{ github.event_name == 'release' && !contains(needs.version.outputs.version, '-RC.') }}
         uses: actions/configure-pages@v5
       - name: Build the site
         working-directory: site
         env:
+          # The version the site shows, in the navigation bar and in the dependencies of the libraries
+          VERSION: ${{needs.version.outputs.version}}
           SITE_URL: ${{ steps.pages.outputs.origin }}
           SITE_BASE_PATH: ${{ steps.pages.outputs.base_path }}
         run: |
@@ -238,16 +309,18 @@ jobs:
         with:
           path: site/build
 
-  # Puts the site on GitHub Pages after a push to main. It does not wait for the other jobs: the site is not built
-  # from what they test. Settings > Pages > Source of the repository has to be GitHub Actions.
+  # Puts the site on GitHub Pages when a version of main is released, once the build passes: the site shows that
+  # version. Settings > Pages > Source of the repository has to be GitHub Actions, and the github-pages environment
+  # (Settings > Environments) has to allow deployments from the tags v*.
   deploy-site:
 
     runs-on: ubuntu-latest
 
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: ${{ github.event_name == 'release' && !contains(needs.version.outputs.version, '-RC.') }}
 
     needs:
-      - site
+      - version
+      - success
 
     permissions:
       pages: write
@@ -269,6 +342,7 @@ jobs:
     if: always()
 
     needs:
+      - version
       - build
       - macos-native-test
       - windows-native-test
@@ -285,42 +359,40 @@ jobs:
           fi
           echo "CI passed"
 
-  version:
+  # A release of another branch than main gets a tag for its RC version, once the build passes
+  tag-rc:
 
     runs-on: ubuntu-latest
 
-    if: github.event_name == 'release'
+    if: ${{ github.event_name == 'release' && contains(needs.version.outputs.version, '-RC.') }}
 
     needs:
+      - version
       - success
 
-    # A release of another branch than main pushes a tag for its RC version
     permissions:
       contents: write
 
-    outputs:
-      version: ${{steps.version.outputs.version}}
+    env:
+      VERSION: ${{needs.version.outputs.version}}
 
     steps:
       - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      - id: version
-        name: Generate version
-        uses: ./.github/actions/version
-        with:
-          version: ${{ github.event.release.tag_name }}
-          branch: ${{ github.event.release.target_commitish }}
+      - name: Tag the RC version
+        run: |
+          git tag "v$VERSION"
+          git push origin "v$VERSION"
 
   release-vscode:
 
     runs-on: ubuntu-latest
 
     # The Marketplace takes major.minor.patch versions only
-    if: ${{ !contains(needs.version.outputs.version, '-RC.') }}
+    if: ${{ github.event_name == 'release' && !contains(needs.version.outputs.version, '-RC.') }}
 
     needs:
       - version
+      - success
 
     env:
       VERSION: ${{needs.version.outputs.version}}
@@ -339,7 +411,7 @@ jobs:
         with:
           node-version: 22
       - name: Build the language server for VS Code
-        run: ./gradlew :server:vscodeServer
+        run: ./gradlew -Pversion="$VERSION" :server:vscodeServer
       - name: Publish the VS Code extension
         working-directory: editors/vscode
         run: |
@@ -352,10 +424,11 @@ jobs:
     runs-on: ubuntu-latest
 
     # Like the server, only stable versions: releases/latest/download/dsl-intellij.zip has to give a build of main
-    if: ${{ !contains(needs.version.outputs.version, '-RC.') }}
+    if: ${{ github.event_name == 'release' && !contains(needs.version.outputs.version, '-RC.') }}
 
     needs:
       - version
+      - success
 
     # Adds the plugin to the release
     permissions:
@@ -374,7 +447,7 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v6
       - name: Build the IntelliJ plugin with the version of the release
-        run: ./gradlew :intellij:buildPlugin
+        run: ./gradlew -Pversion="$VERSION" :intellij:buildPlugin
       - name: Add the IntelliJ plugin to the release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -384,17 +457,18 @@ jobs:
       - name: Publish the IntelliJ plugin to the JetBrains Marketplace
         env:
           JETBRAINS_TOKEN: ${{ secrets.JETBRAINS_TOKEN }}
-        run: ./gradlew :intellij:publishPlugin
+        run: ./gradlew -Pversion="$VERSION" :intellij:publishPlugin
 
   release-server:
 
     runs-on: ubuntu-latest
 
     # Like the extension, only stable versions: releases/latest/download/... has to give a build of main
-    if: ${{ !contains(needs.version.outputs.version, '-RC.') }}
+    if: ${{ github.event_name == 'release' && !contains(needs.version.outputs.version, '-RC.') }}
 
     needs:
       - version
+      - success
 
     # Adds files to the release
     permissions:
@@ -421,10 +495,13 @@ jobs:
 
     runs-on: ubuntu-latest
 
+    if: github.event_name == 'release'
+
     # RC versions too: Maven Central takes them, and a build asks for a version by its number
 
     needs:
       - version
+      - success
 
     env:
       VERSION: ${{needs.version.outputs.version}}
@@ -450,8 +527,11 @@ jobs:
 
     runs-on: ubuntu-latest
 
+    if: github.event_name == 'release'
+
     needs:
       - version
+      - success
 
     # npm trusted publishing: the job trades a GitHub id-token for a short-lived token of the registry, so it needs
     # no secret. On npmjs.com the trusted publisher of @flock/dsl-lang has to be this repository and build.yml. A
@@ -481,7 +561,7 @@ jobs:
           npm install -g npm@latest
           npm --version
       - name: Build the npm package
-        run: ./gradlew :npm:npmPackage
+        run: ./gradlew -Pversion="$VERSION" :npm:npmPackage
       - name: Publish the npm package
         working-directory: npm
         run: |

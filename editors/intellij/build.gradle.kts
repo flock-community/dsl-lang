@@ -10,9 +10,6 @@ plugins {
     alias(libs.plugins.intellij.platform)
 }
 
-// A release sets the version of its tag, the same way as for the VS Code extension
-version = providers.environmentVariable("VERSION").orElse("0.0.0").get()
-
 repositories {
     intellijPlatform {
         defaultRepositories()

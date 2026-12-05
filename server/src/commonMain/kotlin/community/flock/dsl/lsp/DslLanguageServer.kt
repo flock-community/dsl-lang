@@ -364,7 +364,6 @@ class DslLanguageServer(read: (path: String) -> String? = ::readFile, private va
 
     companion object {
         const val NAME = "dsl"
-        const val VERSION = "0.1.0"
 
         private val documentSymbolsSerializer = kotlinx.serialization.builtins.ListSerializer(LspDocumentSymbol.serializer())
         private val completionItemsSerializer = kotlinx.serialization.builtins.ListSerializer(CompletionItem.serializer())

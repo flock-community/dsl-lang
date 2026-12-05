@@ -19,14 +19,15 @@ Every push to `main` and every pull request runs these jobs:
 - Build and test the IntelliJ plugin, check it with the plugin verifier of JetBrains against the oldest and the
   newest IDE it is for, and keep `dsl-intellij.zip` as an artifact.
 - Test the libraries: the Java library with the rest of the build, the npm package with `npm test`.
-- Build [this site](site.md). A push to `main` also puts it on GitHub Pages.
+- Build [this site](site.md).
 - Keep the builds of the server as artifacts (`dsl-lsp-linux`, `dsl-lsp-macos` and `dsl-lsp-windows`), and the jar
   and the npm package of the libraries (`dsl-lang`), so a pull request can be tried before it is released.
 
 ## A release
 
-To release, create a GitHub release of `main` with a tag such as `v0.1.0`. Once the build passes, five jobs publish
-it.
+To release, create a GitHub release of `main` with a tag such as `v0.1.0`. The `version` job takes the version from
+the tag, and every build of the run gets it: nothing in the repository holds a version number, so there is none to
+change before a release. Once the build passes, six jobs publish it.
 
 ### `release-server`
 
@@ -48,7 +49,7 @@ it to the JetBrains Marketplace as `community.flock.dsl`, shown as dsl-lang. It 
 the same as wirespec: a Marketplace token of a member of the vendor that owns the plugin. The plugin is not signed.
 
 The pipeline can only update a plugin the Marketplace knows, so the first version is uploaded by hand, once: build
-`dsl-intellij.zip` with `VERSION=0.1.0 ./gradlew :intellij:buildPlugin` and upload it at
+`dsl-intellij.zip` with `./gradlew -Pversion=0.1.0 :intellij:buildPlugin` and upload it at
 [plugins.jetbrains.com/plugin/add](https://plugins.jetbrains.com/plugin/add). JetBrains reviews it before it is
 listed. Until then this job fails at its last step, after the zip is added to the release.
 
@@ -72,15 +73,19 @@ member of the `@flock` organization on npm: `./gradlew :npm:npmPackage`, then in
 `npm version 0.0.1 --no-git-tag-version`, `npm login` and `npm publish --access public`. Do not commit the version:
 `package.json` keeps `0.0.0`.
 
+### `deploy-site`
+
+Publishes [this site](site.md) to GitHub Pages. The site shows the version of the release, in the navigation bar
+and in the dependencies on the pages of the [libraries](../libraries/index.md), so it is published by a release
+only, not by a push to `main`.
+
 ## Orca
 
-Orca has no pipeline job: its plugin directory reads the tag itself. Before you create the release, set `version` in
-[`orca-plugin.json`](https://github.com/flock-community/dsl-lang/blob/main/orca-plugin.json) to the version of the
-tag and merge that to `main`, so that the tagged commit has it. The repository needs the `orca-plugin` topic, once,
-to be listed at `https://orca.dev/plugins/flock-community/dsl-lang`.
-
-This site takes the version it shows from the same file, so that merge also updates the dependencies on the pages
-of the [libraries](../libraries/index.md).
+Orca is the one exception: it has no pipeline job, as its plugin directory reads
+[`orca-plugin.json`](https://github.com/flock-community/dsl-lang/blob/main/orca-plugin.json) from the tagged commit
+itself. For Orca to list a release under its own version, set `version` in that file to the version of the tag and
+merge that to `main` before you create the release; the `version` job warns when the two differ. The repository
+needs the `orca-plugin` topic, once, to be listed at `https://orca.dev/plugins/flock-community/dsl-lang`.
 
 ## A release of another branch
 
@@ -88,5 +93,5 @@ A release of another branch gets an RC version, such as `0.1.0-RC.1`. The pipeli
 libraries only: an application asks for a library by its version, and on npm an RC gets the tag `rc`, so
 `npm install @flock/dsl-lang` keeps giving the latest release of `main`. The extension, the plugin and the server
 are not published: the Marketplaces take stable versions, and `releases/latest/download` has to give a build of
-`main`. The `package.json` of the extension and of the npm package keep version `0.0.0`, and the Gradle build
-`0.0.0-SNAPSHOT`; the release sets the real one.
+`main`. The `package.json` of the extension and of the npm package keep version `0.0.0`, and a build that is not a release
+is `0.0.0-SNAPSHOT`: the server reports that version, and the site shows it.

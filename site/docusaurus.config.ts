@@ -1,16 +1,12 @@
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { themes as prismThemes } from "prism-react-renderer";
 import type { Config } from "@docusaurus/types";
 import type * as Preset from "@docusaurus/preset-classic";
 
 const repository = "https://github.com/flock-community/dsl-lang";
 
-// The version the pages show in the dependencies of the libraries. orca-plugin.json is set to the version of a
-// release before the release is created, so it is the one file of main that knows it.
-const version: string = JSON.parse(
-  readFileSync(join(__dirname, "..", "orca-plugin.json"), "utf8"),
-).version;
+// The version the pages show, in the navigation bar and in the dependencies of the libraries. The pipeline passes
+// the version of the release the site is published for; any other build is a snapshot.
+const version = process.env.VERSION || "0.0.0-SNAPSHOT";
 
 // Where the site is served. The pipeline asks GitHub Pages and passes its answer, so the site keeps working when
 // the custom domain changes or is removed (it is then at flock-community.github.io/dsl-lang/).
