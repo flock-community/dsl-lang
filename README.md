@@ -5,7 +5,7 @@
 
 # DSL language server
 
-A language server for `.dsl` files: domain-specific languages written in the syntax of Kotlin, made of calls with
+A language server for `.dsl` files: domain-specific languages, made of calls with
 arguments and trailing blocks. It is written in Kotlin Multiplatform, and gives an editor:
 
 - **Semantic highlighting.** It goes by the shape of a file, not by the names in it, so it works for any DSL:
