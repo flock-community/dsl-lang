@@ -82,6 +82,24 @@ class SchemaTest {
     }
 
     @Test
+    fun a_script_with_a_kind_in_its_name_takes_the_schema_of_its_kind() {
+        files["/project/.dsl/intent.json"] = schema
+        initialize()
+        assertEquals(
+            listOf("1:4 unknown-keyword: Unknown keyword 'package'. Allowed here: pkg"),
+            open("rules {\n    package(\"api\") { allow(\"x\") }\n}", "file:///project/apps/shop.intent.dsl"),
+        )
+    }
+
+    @Test
+    fun a_schema_of_the_name_of_the_script_goes_before_that_of_its_kind() {
+        files["/project/apps/.dsl/intent.json"] = """{"root":[],"keywords":{}}"""
+        files["/project/.dsl/shop.intent.json"] = schema
+        initialize()
+        assertEquals(emptyList(), open("rules { pkg(\"api\") { allow(\"x\") } }", "file:///project/apps/shop.intent.dsl"))
+    }
+
+    @Test
     fun the_nearest_schema_is_the_one() {
         files["/project/.dsl/byterails.json"] = """{"root":[],"keywords":{}}"""
         files["/project/app/rules/.dsl/byterails.json"] = schema

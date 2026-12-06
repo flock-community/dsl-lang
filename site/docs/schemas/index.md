@@ -18,6 +18,9 @@ A schema is a JSON file with the name of the scripts it is for: `byterails.json`
 | `build/dsl/byterails.json`, `target/dsl/byterails.json` | That of a tool, written by its plugin of Gradle or Maven. |
 | `node_modules/<package>/.dsl/byterails.json` | That of an npm package the project depends on. |
 
+A DSL of many scripts names them `<name>.<kind>.dsl`, and `<kind>.json` is the schema of all of them:
+`.dsl/intent.json` is that of `shop.intent.dsl` ([many scripts, one schema](lookup.md#many-scripts-one-schema)).
+
 A schema usually belongs to the tool that reads the scripts, and then the tool brings it: nothing of it is in the
 sources of the project. [Where the server looks](lookup.md) tells how. This page is about a schema the project
 writes itself.
