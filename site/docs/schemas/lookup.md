@@ -28,6 +28,20 @@ my-project/
     sometool.dsl
 ```
 
+## Many scripts, one schema
+
+A DSL with many scripts gives each a name of its own and puts its kind before the extension: `shop.intent.dsl`,
+`billing.intent.dsl`. Such a script takes the schema of its own name, `shop.intent.json`, when there is one in any
+of the places above. When there is none it takes the schema of its kind, `intent.json`, looked for in the same
+order.
+
+```
+my-project/
+    .dsl/intent.json                          the schema of every *.intent.dsl
+    shop.intent.dsl
+    billing.intent.dsl
+```
+
 ## A plugin of Gradle or Maven
 
 A plugin writes the schema when it runs, so a script is checked against it once the build has run, or once the IDE

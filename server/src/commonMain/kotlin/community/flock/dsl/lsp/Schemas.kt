@@ -23,6 +23,9 @@ class SchemaSource(val path: String, val text: String, val schema: Schema?, val 
  * 3. `node_modules/<package>/.dsl/byterails.json`, the schema an npm package comes with, for the packages that the
  *    `package.json` of the project depends on.
  *
+ * A script with a kind in its name, `shop.intent.dsl`, that has no `shop.intent.json` in any of them takes
+ * `intent.json`, looked for in the same places.
+ *
  * A schema of the project goes before the others, wherever it is above the script. The others are looked for in
  * the folder of the script first and then in each folder above it, the build folders before the packages.
  *
@@ -52,11 +55,21 @@ class Schemas(private val read: (path: String) -> String?) {
 
     private val json = Json { ignoreUnknownKeys = true }
 
-    /** The schema of the script at [uri], or null when it has none. */
+    /**
+     * The schema of the script at [uri], or null when it has none. A script with a kind in its name, `shop.intent.dsl`,
+     * takes the schema of its own name, `shop.intent.json`, or else that of its kind, `intent.json`: so a DSL of many
+     * scripts has one schema.
+     */
     fun of(uri: String): SchemaSource? {
         val file = path(uri) ?: return null
         val name = file.substringAfterLast('/').substringBeforeLast('.').ifEmpty { return null }
         val folders = generateSequence(file.substringBeforeLast('/', "")) { if ('/' in it) it.substringBeforeLast('/') else null }.toList()
+        val kind = name.substringAfterLast('.', "").ifEmpty { null }
+        return listOfNotNull(name, kind).firstNotNullOfOrNull { named(it, folders) }
+    }
+
+    /** The schema called [name], looked for from the first of [folders], that of the script, upwards. */
+    private fun named(name: String, folders: List<String>): SchemaSource? {
         for (folder in folders) {
             val path = "$folder/$SCHEMA_FOLDER/$name.json"
             read(path)?.let { return parse(path, it) }
