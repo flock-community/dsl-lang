@@ -22,6 +22,8 @@ A schema usually belongs to the tool that reads the scripts, and then the tool b
 sources of the project. [Where the server looks](lookup.md) tells how. This page is about a schema the project
 writes itself.
 
+The [playground](pathname:///playground) has a schema and a script to try this with, in the browser.
+
 ## The schema of a project
 
 A project that writes the schema itself has a `.dsl` folder at its root. Its schema is for every script of that name

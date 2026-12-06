@@ -367,6 +367,7 @@ server/     The language server protocol and the reading of schemas, also in com
             a file.
 java/       The Java library: language/ as one jar for Maven Central, and its tests, in Java.
 npm/        The npm package: language/ compiled to JavaScript, with the package.json, the types and the tests.
+playground/ What the playground of the site runs in the browser: the language server, compiled to JavaScript. `./gradlew :playground:sitePlayground` copies it into site/.
 editors/    The VS Code extension, the IntelliJ plugin, and the grammar and language configuration of the Orca
             plugin.
 orca-plugin.json
@@ -374,8 +375,8 @@ orca-plugin.json
 artwork/    The logo and the wordmark, in the black and yellow of Flock.; the readme shows the PNG copies of the wordmark. The extension's icons in editors/vscode/images are drawn from the same mark; the IntelliJ plugin takes its icons from both when it is built.
 samples/    example.dsl: the architecture rules of flock-workday, a DSL that the tests also use, and its schema in
             .dsl/example.json.
-site/       The documentation site, built with Docusaurus: `cd site && npm install && npm start`. A push to main
-            puts it on GitHub Pages.
+site/       The documentation site, built with Docusaurus: `./gradlew :playground:sitePlayground` and then
+            `cd site && npm install && npm start`. A push to main puts it on GitHub Pages.
 tools/      lsp-smoke-test.mjs: talks to any build of the server the way an editor does.
 ```
 
