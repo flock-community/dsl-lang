@@ -288,12 +288,12 @@ class References(private val script: Script, private val schema: Schema) {
         return if (matched < texts.size) emptyList() else chains.map { it.last() }.distinct()
     }
 
-    /** Two statements of one keyword with one name, in one block, cannot be told apart. */
+    /** A name is of one statement of its keyword, wherever in the script the statements stand. */
     private fun duplicates() {
-        val seen = mutableSetOf<Triple<Declaration?, String, String>>()
+        val seen = mutableSetOf<Pair<String, String>>()
         for (declaration in all) {
             val name = declaration.name ?: continue
-            if (!seen.add(Triple(declaration.parent, declaration.keyword.name, name))) {
+            if (!seen.add(declaration.keyword.name to name)) {
                 error(declaration.nameLiteral!!, "'$name' is already declared as a ${declaration.keyword.name}", DUPLICATE_NAME)
             }
         }

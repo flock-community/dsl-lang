@@ -137,35 +137,56 @@ class ReferencesTest {
     @Test
     fun a_path_goes_into_the_blocks() {
         val text = """
+            service("build") { }
             stages {
                 step("build") { }
                 group("release") {
-                    step("build") { }
+                    step("ship") { }
                     step { }
                 }
+                group("nightly") { step { } }
             }
             run {
-                item(release.build)
-                item(stages.release.step)
+                item(release.ship)
+                item(stages.nightly.step)
                 item(stages.build)
                 item(build)
-                item(stages.step)
+                store(build)
+                item(stages.release.step)
+                item(step)
             }
         """.trimIndent()
         assertEquals(
             listOf(
                 "stages.release.step: ambiguous-reference: 'step' is ambiguous: 2 statements are a 'step'. Give each a name of its own, or write the path to one",
-                "build: ambiguous-reference: 'build' is ambiguous: 2 statements have that name. Give each a name of its own, or write the path to one",
+                "step: ambiguous-reference: 'step' is ambiguous: 4 statements are a 'step'. Give each a name of its own, or write the path to one",
             ),
             problems(text),
         )
     }
 
     @Test
-    fun a_name_is_declared_once_in_a_block() {
+    fun a_name_is_of_one_statement_of_its_keyword() {
         assertEquals(
-            listOf("\"a\": duplicate-name: 'a' is already declared as a service"),
+            listOf(
+                "\"a\": duplicate-name: 'a' is already declared as a service",
+                "\"a\": duplicate-name: 'a' is already declared as a database",
+            ),
             problems("service(\"a\") { database(\"a\") }\nservice(\"a\") { }\nservice(\"b\") { database(\"a\") }"),
+        )
+    }
+
+    @Test
+    fun only_the_first_argument_names_the_statement() {
+        fun invalid(vararg arguments: Parameter) = Schema(listOf("a"), listOf(Keyword("a", arguments = arguments.toList()))).invalid()
+        assertEquals(emptyList(), invalid(Parameter("name", Keyword.NAME), Parameter("size", Keyword.NUMBER)))
+        assertEquals(
+            listOf("the arguments of 'a' have 'name' as the name of the statement, which has to be the first argument"),
+            invalid(Parameter("size", Keyword.NUMBER), Parameter("name", Keyword.NAME)),
+        )
+        assertEquals(
+            listOf("the arguments of 'a' have more than one that names the statement"),
+            invalid(Parameter("name", Keyword.NAME), Parameter("other", Keyword.NAME)),
         )
     }
 
@@ -194,7 +215,7 @@ class ReferencesTest {
 
     @Test
     fun what_fits_in_an_argument_is_offered() {
-        val text = "handler(\"create\")\nservice(\"orders\") {\n database(\"main\")\n route(§)\n}\nservice(\"web shop\") { database(\"main\") }\nstages { step { } }\nrun { }"
+        val text = "handler(\"create\")\nservice(\"orders\") {\n database(\"main\")\n route(§)\n}\nservice(\"web shop\") { database(\"stock\") }\nstages { step { } }\nrun { }"
         fun at(written: String) = values(text.replace("route(§)", written))
         assertEquals(listOf("\"GET\"", "\"POST\"", "path = ", "auth = ", "handler = ", "retries = "), at("route(|)"))
         assertEquals(listOf("GET", "POST"), at("route(\"|\")"))
@@ -204,7 +225,7 @@ class ReferencesTest {
         assertEquals(listOf("create"), at("route(\"GET\", \"/\", handler = cr|)"))
         assertEquals(listOf("0", "1", "3"), at("route(\"GET\", \"/\", retries = |)"))
         assertEquals(listOf("orders", "`web shop`"), at("uses(|)"))
-        assertEquals(listOf("orders", "orders.main", "`web shop`", "`web shop`.main"), at("store(|)"))
+        assertEquals(listOf("orders", "main", "`web shop`", "stock"), at("store(|)"))
         assertEquals(listOf("main"), at("store(orders.|)"))
         assertEquals(listOf("main"), at("store(orders.ma|)"))
         assertEquals(listOf("step"), at("item(stages.|)"))

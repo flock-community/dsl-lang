@@ -9,7 +9,7 @@ import kotlin.jvm.JvmOverloads
  *   arguments in the order of the schema.
  * - [type] is the kind of value: a [Keyword.STRING] between quotes, a [Keyword.NUMBER], a [Keyword.BOOLEAN], or
  *   [Keyword.ANY] for a value that is free. A [Keyword.NAME] is a string that names the statement, by which another
- *   statement refers to it.
+ *   statement refers to it: only the first argument of a keyword can be one.
  * - [enum] lists the values that are allowed, each a String, a Double or a Boolean. It goes before [type].
  * - [ref] names the keywords of which a statement is to be referred to. A reference is written without quotes: a
  *   name, or a path of names with dots between them. It goes before [type] as well.
@@ -120,8 +120,10 @@ class Schema(val root: List<String>, keywords: List<Keyword>) {
             val names = arguments.map { it.name }
             names.filter { !Keyword.isName(it) }.forEach { add("$of name '$it', which is not a name") }
             names.groupingBy { it }.eachCount().filter { it.value > 1 }.keys.forEach { add("$of name '$it' twice") }
-            if (arguments.count { it.enum == null && it.ref == null && it.type == Keyword.NAME } > 1) {
-                add("$of have more than one that names the statement")
+            val naming = arguments.filter { it.enum == null && it.ref == null && it.type == Keyword.NAME }
+            if (naming.size > 1) add("$of have more than one that names the statement")
+            if (naming.isNotEmpty() && naming.first() !== arguments.first()) {
+                add("$of have '${naming.first().name}' as the name of the statement, which has to be the first argument")
             }
         }
     }

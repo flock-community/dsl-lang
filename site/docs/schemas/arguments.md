@@ -78,7 +78,7 @@ route(path = "/orders", method = "GET")
 | `string` | `"eu-west-1"` | Text between quotes. |
 | `number` | `3`, `2.5` | |
 | `boolean` | `true`, `false` | |
-| `name` | `"orders"` | A string that names the statement, so that another statement can [refer](#references) to it. A keyword has at most one. |
+| `name` | `"orders"` | A string that names the statement, so that another statement can [refer](#references) to it. Only the first argument of a keyword can be the name. |
 | `any` | anything | The argument is not checked. |
 
 **A value between quotes is always a string. A name without quotes is always a reference.** So `uses("payments")`
@@ -131,7 +131,8 @@ service("billing") {
 A reference has to exist, and it has to be a statement of a keyword the `ref` names. A name that is not a name of
 the language, such as `web shop`, is written between backticks: `` uses(`web shop`) ``.
 
-Two statements of one keyword cannot have the same name in one block: `'orders' is already declared as a service`.
+A name is of one statement of its keyword: two services cannot both be `orders`, wherever in the script they
+stand. That is `'orders' is already declared as a service`. A service and a database can have the same name.
 
 ### Paths
 
@@ -140,23 +141,24 @@ A reference can be a path, with a dot between its steps. Each step goes into the
 ```dsl
 service("orders") {
     database("main")
+    settings { timeout(30) }
 }
 service("billing") {
-    database("main")
-    route("POST", "/invoices", stores = billing.main)
+    settings { timeout(10) }
+    route("POST", "/invoices", stores = orders.main)
+    alert(after = billing.settings.timeout)
 }
 ```
 
-- A step is the name of a statement, or its keyword when the block has one statement of that keyword.
-  `stages.build` is the statement named `build` in the block of `stages`.
-- The first step is looked for in the whole script, so a name that the script has once needs no path: `stores =
-  ledger`.
+- A step is the name of a statement, or its keyword when the block has one statement of that keyword:
+  `billing.settings.timeout` is the `timeout` in the `settings` of the service `billing`.
+- The first step is looked for in the whole script, so a name needs no path: `stores = main`.
 - A reference that can mean more than one statement is an error. Of several, the one that starts at the top of the
   script goes first.
 
 ```dsl
-route("POST", "/a", stores = main)            // 'main' is ambiguous: 2 statements have that name
-route("POST", "/a", stores = orders.cache)    // 'orders' has no 'cache'. It has: main
+alert(after = timeout)                        // 'timeout' is ambiguous: 2 statements are a 'timeout'
+route("POST", "/a", stores = orders.cache)    // 'orders' has no 'cache'. It has: main, settings
 route("POST", "/a", stores = orders)          // Expected a reference to a database, but 'orders' is a service
 ```
 
@@ -187,8 +189,8 @@ The language server knows what every reference points at, so an editor can go by
 | `invalid-argument` | A value of another type, or one that the enum does not have. |
 | `unresolved-reference` | A reference to a statement there is not, or to one of another keyword. |
 | `ambiguous-reference` | A reference that can mean more than one statement. |
-| `duplicate-name` | A name that a statement of that keyword has already, in that block. |
+| `duplicate-name` | A name that another statement of that keyword has already. |
 
 A schema itself has to be right too. One with an argument without a name, a type there is not, a `ref` to a keyword
-that is not in `keywords`, or a keyword that is not a name, is [not used](index.md#a-schema-that-cannot-be-used). The
+that is not in `keywords`, a `name` that is not the first argument, or a keyword that is not a name, is [not used](index.md#a-schema-that-cannot-be-used). The
 name of a keyword starts with a letter or `_`, not with a digit.

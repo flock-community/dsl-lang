@@ -183,7 +183,8 @@ A keyword that the block requires is shown as `required`, and those come first i
 ```
 
 - `type`: `string`, `number`, `boolean`, `any`, which is not checked, or `name`: a string that names the statement,
-  so that another can refer to it. It can also be a name from `types`, where the schema names an enum that more
+  so that another can refer to it. Only the first argument can be the name, and a name is of one statement of
+  its keyword. It can also be a name from `types`, where the schema names an enum that more
   keywords use.
 - `enum`: the values that are allowed, each written as what it is: `"GET"` between quotes, `3` as a number.
 - `ref`: the keyword, or a list of keywords, of which a statement is referred to.
