@@ -211,9 +211,10 @@ service("orders") {
 
 A reference has to exist. It is a name, or a path with a dot between its steps, where each step goes into the block
 of the one before it: `orders.main` is the database `main` of the service `orders`. A step is the name of a
-statement, or its keyword when the block has one statement of that keyword. The first step is looked for in the
-whole script, so a name the script has once needs no path. A reference that can mean more than one statement is an
-error.
+statement, or its keyword when the block has one statement of that keyword. Of several statements of a keyword
+without a name, an index says which: `services.route[0]` is the first `route` in the block of `services`. The first
+step is looked for in the whole script, so a name needs no path. A reference that can mean more than one statement
+is an error.
 
 The server knows what every reference points at. An editor completes what fits in an argument, goes from a
 reference to its statement and back, finds the references to a statement, renames a statement with its references,

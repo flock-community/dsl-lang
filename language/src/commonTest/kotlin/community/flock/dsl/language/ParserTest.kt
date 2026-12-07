@@ -28,6 +28,22 @@ class ParserTest {
     }
 
     @Test
+    fun a_name_with_an_index() {
+        val call = assertIs<Call>(Parser("item(services.route[1], route[0])").parse().statements.single())
+        val (path, name) = call.arguments!!.arguments.map { it.value }
+        val selector = assertIs<NameReference>(assertIs<QualifiedExpression>(path).selector)
+        assertEquals("route", selector.identifier.name)
+        assertEquals(1, selector.index!!.value)
+        assertEquals("route[0]", "item(services.route[1], route[0])".substring(name!!.range.start, name.range.end))
+        assertEquals(emptyList(), errors("item(services.route[1], route[0])"))
+        assertEquals(listOf("[" to "Expected a number after '['"), errors("item(route[])"))
+        assertEquals(listOf("1.5" to "Expected a whole number between '[' and ']'"), errors("item(route[1.5])"))
+        assertEquals(listOf("1" to "Missing ']' after the number", "1" to "Missing ')' to end the arguments of the call"), errors("item(route[1"))
+        // A statement is a call, and a call has no index
+        assertIs<NameReference>(Parser("route[0]").parse().statements.single())
+    }
+
+    @Test
     fun call_structure() {
         val call = assertIs<Call>(Parser("pkg(\"api\") {\n    allow(\"org.slf4j\")\n}").parse().statements.single())
         assertEquals("pkg", call.name)

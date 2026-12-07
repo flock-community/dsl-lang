@@ -62,20 +62,23 @@ class Highlighter(private val script: Script, references: References? = null) {
             is Block -> expression.statements.forEach { expression(it) }
             is StringLiteral -> string(expression)
             is NumberLiteral -> add(expression.range, HighlightType.Number)
-            is NameReference -> add(
-                expression.range,
-                if (expression.identifier.name in literals) HighlightType.Keyword else HighlightType.Variable,
-            )
+            is NameReference -> name(expression, if (expression.identifier.name in literals) HighlightType.Keyword else HighlightType.Variable)
 
             is QualifiedExpression -> {
                 expression(expression.receiver)
                 when (val selector = expression.selector) {
-                    is NameReference -> add(selector.range, HighlightType.Property)
+                    is NameReference -> name(selector, HighlightType.Property)
                     null -> Unit
                     else -> expression(selector)
                 }
             }
         }
+    }
+
+    /** A name, and the number of its index when it has one: `route[0]`. */
+    private fun name(name: NameReference, type: HighlightType) {
+        add(name.identifier.range, type)
+        name.index?.valueRange?.let { add(it, HighlightType.Number) }
     }
 
     private fun call(call: Call) {

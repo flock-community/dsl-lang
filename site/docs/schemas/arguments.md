@@ -162,7 +162,29 @@ route("POST", "/a", stores = orders.cache)    // 'orders' has no 'cache'. It has
 route("POST", "/a", stores = orders)          // Expected a reference to a database, but 'orders' is a service
 ```
 
-A path cannot pick one of several statements by its place, as in `route[0]`: give the statements a name.
+### By its place
+
+A block with several statements of one keyword that have no name takes an index: `route[0]` is the first `route` of
+the block, `route[1]` the second.
+
+```dsl
+services {
+    route { }
+    route { }
+}
+run {
+    item(services.route[0])       // the first route in services
+    item(services.route[2])       // 'services' has 2 'route': the index goes from 0 to 1
+    item(services.route)          // 'route' is ambiguous: 2 statements are a 'route'
+}
+```
+
+- The index counts every statement of that keyword in the block, from 0, also those with a name.
+- As the first step of a path, an index counts the statements at the top of the script: `services[0]`.
+- A statement that is put before the others changes what an index means, and nothing warns for it: `route[0]` is
+  then another route. A name does not have that, and a rename follows a name and not an index. Give a statement a
+  name where you can.
+
 References do not go from one script to another.
 
 ## In the editor
@@ -171,10 +193,10 @@ The language server knows what every reference points at, so an editor can go by
 
 | | |
 |---|---|
-| Completion | Between the parentheses, what the argument takes: the values of an enum, `true` and `false`, the statements a reference may point at, and the names of the arguments that are not given yet. After the dot of a path, what the block of the step before it has. The list opens by itself after `(`, `,`, `.` and `"`. |
+| Completion | Between the parentheses, what the argument takes: the values of an enum, `true` and `false`, the statements a reference may point at, and the names of the arguments that are not given yet. After the dot of a path, what the block of the step before it has, and after the `[` of an index, which statements there are. The list opens by itself after `(`, `,`, `.`, `[` and `"`. |
 | Go to definition | From a reference, or a step of a path, to its statement. On the statement itself, to where it is referred to. |
 | Find references | Every reference to a statement. |
-| Rename | Changes the name of a statement and every reference to it. |
+| Rename | Changes the name of a statement and every reference to it by that name. |
 | Hover | The keyword and the name of the statement a reference points at, and what the schema says of the keyword. |
 | Highlighting | A value of an enum is an enum member. |
 

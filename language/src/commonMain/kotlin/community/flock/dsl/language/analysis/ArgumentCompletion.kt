@@ -77,6 +77,25 @@ class ArgumentCompletion(private val script: Script, private val schema: Schema,
                 members(references.targets(steps), allowed, range)
             }
 
+            // After the bracket of an index: which of the statements of that keyword
+            TokenKind.LeftBracket -> {
+                if (inString) return emptyList()
+                val argument = arguments.firstOrNull { it.range.start <= before.range.start && before.range.end <= it.range.end } ?: return emptyList()
+                val parameter = parameter(argument.name?.name, arguments.filter { it.name == null }.indexOf(argument), parameters)
+                val allowed = parameter?.ref ?: return emptyList()
+                val steps = steps(argument.value ?: return emptyList(), before.range.start) ?: return emptyList()
+                val keyword = steps.last().text
+                val scope = if (steps.size == 1) references.declarations.filter { it.parent == null } else references.targets(steps.dropLast(1)).flatMap { it.children }
+                val next = script.tokens.firstOrNull { !it.kind.isComment && it.range.start >= (typed?.range?.end ?: offset) }
+                val close = if (next?.kind == TokenKind.RightBracket) "" else "]"
+                val number = script.tokens.firstOrNull { it.kind == TokenKind.Number && it.range.start <= offset && offset <= it.range.end && it.range.start >= before.range.end }
+                scope.filter { it.keyword.name == keyword }.mapIndexedNotNull { index, declaration ->
+                    if (!leads(declaration, allowed)) return@mapIndexedNotNull null
+                    val line = script.text.substring(declaration.call.range.start, declaration.call.range.end).lineSequence().first().trim()
+                    ValueProposal(index.toString(), "$index$close", number?.range ?: range, ValueKind.Reference, line, declaration.keyword.description)
+                }
+            }
+
             TokenKind.Equals -> {
                 val index = script.tokens.indexOf(before)
                 val name = script.tokens.getOrNull(index - 1)?.takeIf { it.kind == TokenKind.Identifier } ?: return emptyList()
@@ -125,9 +144,15 @@ class ArgumentCompletion(private val script: Script, private val schema: Schema,
     /** Whether nothing but spaces is between [from] and [to]: arguments that are not closed end with their line. */
     private fun onLine(from: Int, to: Int): Boolean = to >= from && script.text.substring(from, to).all { it == ' ' || it == '\t' }
 
-    /** The names of a path up to [end], the dot the cursor is after. */
-    private fun steps(value: Expression, end: Int): List<String>? = when (value) {
-        is NameReference -> listOf(value.identifier.name).takeIf { value.range.end <= end }
+    /** The steps of a path up to [end], the dot or the bracket the cursor is after. */
+    private fun steps(value: Expression, end: Int): List<PathStep>? = when (value) {
+        is NameReference -> when {
+            value.identifier.range.end > end -> null
+            // The index that is being written is not part of what comes before it
+            value.index != null && value.index.range.end <= end -> listOf(PathStep(value.identifier.name, value.index.value))
+            else -> listOf(PathStep(value.identifier.name))
+        }
+
         is QualifiedExpression -> {
             val receiver = steps(value.receiver, end)
             val selector = value.selector
@@ -164,25 +189,35 @@ class ArgumentCompletion(private val script: Script, private val schema: Schema,
     /** Where a path can start: every statement of one of the keywords [allowed], by the shortest path that means it alone. */
     private fun first(allowed: List<String>, range: TextRange): List<ValueProposal> =
         references.declarations.filter { it.keyword.name in allowed }.mapNotNull { declaration ->
-            val path = generateSequence(declaration) { it.parent }.map { it.label }.toList()
+            val path = generateSequence(declaration) { it.parent }.map { step(it) }.toList()
             // The name alone, or with as much of what it stands in as is needed
             val shortest = (1..path.size).map { path.take(it).reversed() }.firstOrNull { references.resolve(it, allowed) === declaration }
                 ?: return@mapNotNull null
             proposal(shortest, declaration, range)
         }.distinctBy { it.text }
 
+    /** How a path names [declaration]: by its name, or by its keyword, with its place when there are more of that keyword. */
+    private fun step(declaration: Declaration): PathStep {
+        declaration.name?.let { return PathStep(it) }
+        val same = references.siblings(declaration).filter { it.keyword.name == declaration.keyword.name }
+        return PathStep(declaration.keyword.name, if (same.size > 1) same.indexOf(declaration) else null)
+    }
+
     /** What is in the blocks of [parents] and is one of the keywords [allowed], or has one in its own block. */
     private fun members(parents: List<Declaration>, allowed: List<String>, range: TextRange): List<ValueProposal> =
         parents.flatMap { it.children }
             .filter { leads(it, allowed) }
-            .map { proposal(listOf(it.label), it, range) }
+            .map { proposal(listOf(step(it)), it, range) }
             .distinctBy { it.text }
 
     private fun leads(declaration: Declaration, allowed: List<String>): Boolean =
         declaration.keyword.name in allowed || declaration.children.any { leads(it, allowed) }
 
-    private fun proposal(path: List<String>, declaration: Declaration, range: TextRange): ValueProposal {
-        val text = path.joinToString(".") { if (Keyword.isName(it) && it !in References.literals) it else "`$it`" }
+    private fun proposal(path: List<PathStep>, declaration: Declaration, range: TextRange): ValueProposal {
+        val text = path.joinToString(".") { step ->
+            val name = if (Keyword.isName(step.text) && step.text !in References.literals) step.text else "`${step.text}`"
+            if (step.index == null) name else "$name[${step.index}]"
+        }
         return ValueProposal(text, text, range, ValueKind.Reference, declaration.keyword.name, declaration.keyword.description)
     }
 }

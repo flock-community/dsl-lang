@@ -90,7 +90,7 @@ class ReferencesTest {
         }
         assertEquals(true, capabilities.getValue("renameProvider").jsonObject.getValue("prepareProvider").jsonPrimitive.boolean)
         assertEquals(
-            listOf("(", ",", ".", "\""),
+            listOf("(", ",", ".", "\"", "["),
             capabilities.getValue("completionProvider").jsonObject.getValue("triggerCharacters").jsonArray.map { it.jsonPrimitive.content },
         )
     }
@@ -174,7 +174,7 @@ class ReferencesTest {
         // Between the quotes: the text alone
         assertEquals(listOf("GET 20 2:11-2:11 GET", "POST 20 2:11-2:11 POST"), complete(2, 11))
         assertEquals(listOf("orders 18 3:9-3:9 orders"), complete(3, 9))
-        assertEquals(listOf("route 18 5:11-5:11 route"), complete(5, 11))
+        assertEquals(listOf("route[0] 18 5:11-5:11 route[0]", "route[1] 18 5:11-5:11 route[1]"), complete(5, 11))
     }
 
     @Test

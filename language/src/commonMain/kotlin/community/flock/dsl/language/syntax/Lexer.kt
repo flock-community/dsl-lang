@@ -224,6 +224,8 @@ class Lexer(private val text: String) {
             ')' -> TokenKind.RightParen
             '{' -> TokenKind.LeftBrace
             '}' -> TokenKind.RightBrace
+            '[' -> TokenKind.LeftBracket
+            ']' -> TokenKind.RightBracket
             ',' -> TokenKind.Comma
             '.' -> TokenKind.Dot
             '=' -> TokenKind.Equals

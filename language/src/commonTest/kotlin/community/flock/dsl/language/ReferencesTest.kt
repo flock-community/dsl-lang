@@ -158,11 +158,68 @@ class ReferencesTest {
         """.trimIndent()
         assertEquals(
             listOf(
-                "stages.release.step: ambiguous-reference: 'step' is ambiguous: 2 statements are a 'step'. Give each a name of its own, or write the path to one",
-                "step: ambiguous-reference: 'step' is ambiguous: 4 statements are a 'step'. Give each a name of its own, or write the path to one",
+                "stages.release.step: ambiguous-reference: 'step' is ambiguous: 2 statements are a 'step'. Give each a name of its own, or write which one it is: step[0]",
+                "step: ambiguous-reference: 'step' is ambiguous: 4 statements are a 'step'. Give each a name of its own, or write which one it is: step[0]",
             ),
             problems(text),
         )
+    }
+
+    @Test
+    fun an_index_says_which_of_the_statements_of_a_keyword() {
+        val text = """
+            stages {
+                step("build") { }
+                group("release") {
+                    step { }
+                    step("ship") { }
+                }
+            }
+            stages { step { } }
+            run {
+                item(stages[0].step)
+                item(stages[0].step[0])
+                item(release.step[1])
+                item(stages[1].step)
+                item(stages[0].release.step[2])
+                item(stages[2].step)
+                item(step[0])
+                item(stages[0].group[0])
+                item(release.queue[0])
+            }
+        """.trimIndent()
+        assertEquals(
+            listOf(
+                "step[2]: unresolved-reference: 'release' has 2 'step': the index goes from 0 to 1",
+                "stages[2]: unresolved-reference: The script has 2 'stages': the index goes from 0 to 1",
+                "step[0]: unresolved-reference: The script has no 'step'",
+                "stages[0].group[0]: unresolved-reference: Expected a reference to a step, but 'group[0]' is a group",
+                "queue[0]: unresolved-reference: 'release' has no 'queue'",
+            ),
+            problems(text),
+        )
+        assertEquals("ship", target(text.replace("release.step[1]", "release.step[|1]")))
+        assertEquals("step", target(text.replace("item(stages[1].step)", "item(stages[1].st|ep)")))
+        assertEquals("stages", target(text.replace("item(stages[1].step)", "item(stag|es[1].step)")))
+    }
+
+    @Test
+    fun an_index_is_offered_and_written() {
+        val text = "stages {\n step { }\n group(\"release\") {\n  step { }\n  step(\"ship\") { }\n }\n}\nrun { item(§) }"
+        fun at(written: String) = values(text.replace("§", written))
+        assertEquals(listOf("stages.step", "release.step[0]", "ship"), at("|"))
+        assertEquals(listOf("0]", "1]"), at("release.step[|"))
+        assertEquals(listOf("0", "1"), at("release.step[|]"))
+        assertEquals(listOf("step[0]", "ship"), at("release.|"))
+        assertEquals(listOf("step", "release"), at("stages[0].|"))
+    }
+
+    @Test
+    fun a_reference_by_its_place_is_not_renamed() {
+        val text = "service(\"orders\") { }\nservice(\"b\") { uses(orders) }\nrun { store(service[0]) }"
+        val references = DslDocument(text, shop).references!!
+        assertEquals(listOf("\"sales\"", "sales"), references.rename(text.indexOf("orders)"), "sales")!!.map { it.text })
+        assertNull(references.rename(text.indexOf("service[0]") + 1, "sales"))
     }
 
     @Test

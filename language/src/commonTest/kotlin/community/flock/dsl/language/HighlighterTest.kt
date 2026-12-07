@@ -13,6 +13,14 @@ class HighlighterTest {
     }
 
     @Test
+    fun the_number_of_an_index_is_a_number() {
+        assertEquals(
+            listOf("item Function", "services Variable", "0 Number", "route Property", "1 Number"),
+            highlights("item(services[0].route[1])"),
+        )
+    }
+
+    @Test
     fun a_call_with_a_block_is_a_keyword_and_any_other_call_a_function() {
         assertEquals(
             listOf(

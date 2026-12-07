@@ -199,7 +199,7 @@ function completion(client: LanguageClient) {
   return async (context: CompletionContext): Promise<CompletionResult | null> => {
     const word = context.matchBefore(/[A-Za-z_][\w$]*/);
     // In an argument the list opens by itself, after what starts one
-    const starts = context.matchBefore(/[(,."=]\s*/);
+    const starts = context.matchBefore(/[(,."=[]\s*/);
     if (!word && !starts && !context.explicit) return null;
     // What was just typed is sent to the server first
     await Promise.resolve();

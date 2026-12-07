@@ -187,8 +187,8 @@ class DslLanguageServer(read: (path: String) -> String? = ::readFile, private va
                 semanticTokensProvider = SemanticTokensOptions(SemanticTokensEncoder.legend, range = true, full = true),
                 documentSymbolProvider = true,
                 foldingRangeProvider = true,
-                // In an argument the list opens by itself: after the parenthesis, a comma, the dot of a path and a quote
-                completionProvider = CompletionOptions(triggerCharacters = listOf("(", ",", ".", "\"")),
+                // In an argument the list opens by itself: after the parenthesis, a comma, the dot of a path, the bracket of an index and a quote
+                completionProvider = CompletionOptions(triggerCharacters = listOf("(", ",", ".", "\"", "[")),
                 definitionProvider = true,
                 referencesProvider = true,
                 documentHighlightProvider = true,
