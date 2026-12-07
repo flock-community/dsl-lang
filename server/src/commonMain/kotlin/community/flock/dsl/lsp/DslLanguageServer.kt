@@ -39,6 +39,18 @@ import community.flock.dsl.lsp.protocol.TextDocumentParams
 import community.flock.dsl.lsp.protocol.TextDocumentSyncKind
 import community.flock.dsl.lsp.protocol.TextDocumentSyncOptions
 import community.flock.dsl.lsp.protocol.WatchedFilesRegistrationOptions
+import community.flock.dsl.language.analysis.References
+import community.flock.dsl.language.analysis.ValueKind
+import community.flock.dsl.lsp.protocol.DocumentHighlight
+import community.flock.dsl.lsp.protocol.Hover
+import community.flock.dsl.lsp.protocol.Location
+import community.flock.dsl.lsp.protocol.MarkupContent
+import community.flock.dsl.lsp.protocol.ReferenceParams
+import community.flock.dsl.lsp.protocol.RenameOptions
+import community.flock.dsl.lsp.protocol.RenameParams
+import community.flock.dsl.lsp.protocol.TextDocumentPositionParams
+import community.flock.dsl.lsp.protocol.TextEdit
+import community.flock.dsl.lsp.protocol.WorkspaceEdit
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
@@ -118,6 +130,12 @@ class DslLanguageServer(read: (path: String) -> String? = ::readFile, private va
                 "textDocument/semanticTokens/range" -> encode(SemanticTokens.serializer(), semanticTokens(decode(SemanticTokensRangeParams.serializer(), params)))
                 "textDocument/documentSymbol" -> encode(documentSymbolsSerializer, documentSymbols(decode(TextDocumentParams.serializer(), params)))
                 "textDocument/completion" -> encode(completionItemsSerializer, completion(decode(CompletionParams.serializer(), params)))
+                "textDocument/definition" -> encode(locationsSerializer, definition(decode(TextDocumentPositionParams.serializer(), params)))
+                "textDocument/references" -> encode(locationsSerializer, references(decode(ReferenceParams.serializer(), params)))
+                "textDocument/documentHighlight" -> encode(documentHighlightsSerializer, documentHighlights(decode(TextDocumentPositionParams.serializer(), params)))
+                "textDocument/hover" -> hover(decode(TextDocumentPositionParams.serializer(), params))?.let { encode(Hover.serializer(), it) } ?: JsonNull
+                "textDocument/prepareRename" -> prepareRename(decode(TextDocumentPositionParams.serializer(), params))?.let { encode(Range.serializer(), it) } ?: JsonNull
+                "textDocument/rename" -> rename(decode(RenameParams.serializer(), params))?.let { encode(WorkspaceEdit.serializer(), it) } ?: JsonNull
                 "textDocument/foldingRange" -> encode(foldingRangesSerializer, foldingRanges(decode(TextDocumentParams.serializer(), params)))
                 else -> return error(id, ErrorCodes.METHOD_NOT_FOUND, "Unknown method $method")
             }
@@ -169,7 +187,13 @@ class DslLanguageServer(read: (path: String) -> String? = ::readFile, private va
                 semanticTokensProvider = SemanticTokensOptions(SemanticTokensEncoder.legend, range = true, full = true),
                 documentSymbolProvider = true,
                 foldingRangeProvider = true,
-                completionProvider = CompletionOptions(),
+                // In an argument the list opens by itself: after the parenthesis, a comma, the dot of a path, the bracket of an index and a quote
+                completionProvider = CompletionOptions(triggerCharacters = listOf("(", ",", ".", "\"", "[")),
+                definitionProvider = true,
+                referencesProvider = true,
+                documentHighlightProvider = true,
+                hoverProvider = true,
+                renameProvider = RenameOptions(prepareProvider = true),
             ),
             serverInfo = ServerInfo(NAME, VERSION),
         )
@@ -252,7 +276,27 @@ class DslLanguageServer(read: (path: String) -> String? = ::readFile, private va
 
     private fun completion(params: CompletionParams): List<CompletionItem> {
         val document = documents[params.textDocument.uri]?.document ?: return emptyList()
-        return document.proposals(document.lines.offset(params.position.toLineColumn())).mapIndexed { index, proposal ->
+        val offset = document.lines.offset(params.position.toLineColumn())
+        val values = document.values(offset).mapIndexed { index, value ->
+            CompletionItem(
+                label = value.label,
+                kind = when (value.kind) {
+                    ValueKind.EnumMember -> CompletionItemKind.ENUM_MEMBER
+                    ValueKind.Boolean -> CompletionItemKind.VALUE
+                    ValueKind.Reference -> CompletionItemKind.REFERENCE
+                    ValueKind.Parameter -> CompletionItemKind.FIELD
+                },
+                documentation = value.description,
+                detail = value.detail,
+                labelDetails = value.detail?.let { CompletionItemLabelDetails(it) },
+                // As the schema and the script have them, the values before the names of the arguments
+                sortText = index.toString().padStart(4, '0'),
+                textEdit = TextEdit(range(value.range, document.lines), value.text),
+                filterText = value.text,
+            )
+        }
+        if (values.isNotEmpty()) return values
+        return document.proposals(offset).mapIndexed { index, proposal ->
             val keyword = proposal.keyword
             val required = proposal.required
             // A client without snippets cannot put the cursor between the parentheses, so it writes the name alone,
@@ -271,6 +315,63 @@ class DslLanguageServer(read: (path: String) -> String? = ::readFile, private va
                 sortText = (if (required) "0" else "1") + index.toString().padStart(4, '0'),
             )
         }
+    }
+
+    private fun offset(document: DslDocument, position: Position): Int = document.lines.offset(position.toLineColumn())
+
+    /** Where the statement is that the reference at the cursor points at; on the statement itself, where it is referred to. */
+    private fun definition(params: TextDocumentPositionParams): List<Location> {
+        val uri = params.textDocument.uri
+        val document = documents[uri]?.document ?: return emptyList()
+        val references = document.references ?: return emptyList()
+        val offset = offset(document, params.position)
+        val step = references.stepAt(offset)
+        if (step != null) return listOfNotNull(step.target?.let { Location(uri, range(it.selection, document.lines)) })
+        val declaration = references.declarationAt(offset) ?: return emptyList()
+        return references.usages(declaration).map { Location(uri, range(it.range, document.lines)) }
+    }
+
+    private fun references(params: ReferenceParams): List<Location> {
+        val uri = params.textDocument.uri
+        val document = documents[uri]?.document ?: return emptyList()
+        val references = document.references ?: return emptyList()
+        val declaration = references.targetAt(offset(document, params.position)) ?: return emptyList()
+        val ranges = (if (params.context.includeDeclaration) listOf(declaration.selection) else emptyList()) + references.usages(declaration).map { it.range }
+        return ranges.map { Location(uri, range(it, document.lines)) }
+    }
+
+    private fun documentHighlights(params: TextDocumentPositionParams): List<DocumentHighlight> {
+        val document = documents[params.textDocument.uri]?.document ?: return emptyList()
+        val references = document.references ?: return emptyList()
+        val declaration = references.targetAt(offset(document, params.position)) ?: return emptyList()
+        val usages = references.usages(declaration)
+        // A statement that nothing refers to is a keyword like any other
+        if (usages.isEmpty() && declaration.name == null) return emptyList()
+        return listOf(DocumentHighlight(range(declaration.selection, document.lines), 3)) + usages.map { DocumentHighlight(range(it.range, document.lines), 2) }
+    }
+
+    /** What a reference points at: its keyword and its name, what the schema says of the keyword, and where it is. */
+    private fun hover(params: TextDocumentPositionParams): Hover? {
+        val document = documents[params.textDocument.uri]?.document ?: return null
+        val step = document.references?.stepAt(offset(document, params.position)) ?: return null
+        val target = step.target ?: return null
+        val line = document.lines.position(target.selection.start).line + 1
+        val title = "**${target.keyword.name}**" + (target.name?.let { " `$it`" } ?: "")
+        val text = listOfNotNull(title, target.keyword.description, "Line $line").joinToString("\n\n")
+        return Hover(MarkupContent("markdown", text), range(step.range, document.lines))
+    }
+
+    private fun prepareRename(params: TextDocumentPositionParams): Range? {
+        val document = documents[params.textDocument.uri]?.document ?: return null
+        return document.references?.renameable(offset(document, params.position))?.let { range(it, document.lines) }
+    }
+
+    private fun rename(params: RenameParams): WorkspaceEdit? {
+        val uri = params.textDocument.uri
+        val document = documents[uri]?.document ?: return null
+        if (!References.isValidName(params.newName)) throw InvalidParams("A name cannot be empty, and cannot have a backtick or a line break in it")
+        val edits = document.references?.rename(offset(document, params.position), params.newName) ?: return null
+        return WorkspaceEdit(mapOf(uri to edits.map { TextEdit(range(it.range, document.lines), it.text) }))
     }
 
     private fun diagnostic(problem: Problem, lines: LineIndex) = LspDiagnostic(
@@ -386,6 +487,8 @@ class DslLanguageServer(read: (path: String) -> String? = ::readFile, private va
 
         private val documentSymbolsSerializer = kotlinx.serialization.builtins.ListSerializer(LspDocumentSymbol.serializer())
         private val completionItemsSerializer = kotlinx.serialization.builtins.ListSerializer(CompletionItem.serializer())
+        private val locationsSerializer = kotlinx.serialization.builtins.ListSerializer(Location.serializer())
+        private val documentHighlightsSerializer = kotlinx.serialization.builtins.ListSerializer(DocumentHighlight.serializer())
         private val foldingRangesSerializer = kotlinx.serialization.builtins.ListSerializer(LspFoldingRange.serializer())
     }
 }

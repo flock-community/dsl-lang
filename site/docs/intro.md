@@ -33,7 +33,9 @@ this syntax, and what it knows of your DSL comes from a [schema](schemas/index.m
 - **Syntax errors**, such as a missing `)`, `}` or `"`.
 - **Checks against a schema** of the DSL, when the project has one: a keyword the schema does not have, or one in a
   block where it does not belong, is an error.
-- **Completion** of the keywords that fit at the cursor, from the same schema.
+- **Completion** of the keywords that fit at the cursor, and of what fits in an argument, from the same schema.
+- **References** from one statement to another: go to definition, find references, rename and hover. See
+  [Arguments and references](schemas/arguments.md).
 - **An outline** of the calls and their blocks, also used for breadcrumbs. A call with one string argument, such as
   `pkg("api") { }`, is shown by that string.
 - **Folding** of blocks, argument lists and comments.

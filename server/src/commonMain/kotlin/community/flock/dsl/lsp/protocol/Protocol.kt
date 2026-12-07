@@ -68,7 +68,10 @@ data class TextDocumentSyncOptions(val openClose: Boolean, val change: Int, val 
 data class SaveOptions(val includeText: Boolean = false)
 
 @Serializable
-data class CompletionOptions(val resolveProvider: Boolean = false)
+data class CompletionOptions(val resolveProvider: Boolean = false, val triggerCharacters: List<String>? = null)
+
+@Serializable
+data class RenameOptions(val prepareProvider: Boolean)
 
 object TextDocumentSyncKind {
     const val INCREMENTAL = 2
@@ -82,6 +85,11 @@ data class ServerCapabilities(
     val documentSymbolProvider: Boolean,
     val foldingRangeProvider: Boolean,
     val completionProvider: CompletionOptions? = null,
+    val definitionProvider: Boolean = false,
+    val referencesProvider: Boolean = false,
+    val documentHighlightProvider: Boolean = false,
+    val hoverProvider: Boolean = false,
+    val renameProvider: RenameOptions? = null,
 )
 
 @Serializable
@@ -131,7 +139,43 @@ data class CompletionItem(
     val labelDetails: CompletionItemLabelDetails? = null,
     /** What the client sorts by, in the place of the label. */
     val sortText: String? = null,
+    /** What to write and in the place of what, when that is not the word at the cursor: the text between quotes. */
+    val textEdit: TextEdit? = null,
+    /** What the client compares with what is typed, in the place of the label. */
+    val filterText: String? = null,
 )
+
+@Serializable
+data class TextEdit(val range: Range, val newText: String)
+
+/** The parameters of a request about a place in a document, such as textDocument/definition. */
+@Serializable
+data class TextDocumentPositionParams(val textDocument: TextDocumentIdentifier, val position: Position)
+
+@Serializable
+data class ReferenceContext(val includeDeclaration: Boolean = false)
+
+@Serializable
+data class ReferenceParams(val textDocument: TextDocumentIdentifier, val position: Position, val context: ReferenceContext = ReferenceContext())
+
+@Serializable
+data class RenameParams(val textDocument: TextDocumentIdentifier, val position: Position, val newName: String)
+
+@Serializable
+data class Location(val uri: String, val range: Range)
+
+/** [kind] is 2 where the name is read, 3 where it is given. */
+@Serializable
+data class DocumentHighlight(val range: Range, val kind: Int)
+
+@Serializable
+data class MarkupContent(val kind: String, val value: String)
+
+@Serializable
+data class Hover(val contents: MarkupContent, val range: Range)
+
+@Serializable
+data class WorkspaceEdit(val changes: Map<String, List<TextEdit>>)
 
 @Serializable
 data class CompletionItemLabelDetails(val description: String? = null)
@@ -142,7 +186,11 @@ object InsertTextFormat {
 
 object CompletionItemKind {
     const val FUNCTION = 3
+    const val FIELD = 5
+    const val VALUE = 12
     const val KEYWORD = 14
+    const val REFERENCE = 18
+    const val ENUM_MEMBER = 20
 }
 
 /** What the server asks the client in client/registerCapability. */

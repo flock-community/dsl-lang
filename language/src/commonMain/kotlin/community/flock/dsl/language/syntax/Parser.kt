@@ -2,8 +2,8 @@ package community.flock.dsl.language.syntax
 
 /**
  * Parses a script of a DSL in the syntax of Kotlin: calls with arguments and trailing blocks, which is what the
- * parser understands: `name(arguments) { statements }`, string, number and name expressions, and `a.b`
- * selections. A statement that is only a name, such as `strict`, is a call without arguments. It is made for an editor, so it never gives up: it reports what is wrong as a
+ * parser understands: `name(arguments) { statements }`, string, number and name expressions, `a.b`
+ * selections, and a name with an index, `a[0]`. A statement that is only a name, such as `strict`, is a call without arguments. It is made for an editor, so it never gives up: it reports what is wrong as a
  * [SyntaxError], skips what it cannot read, and still returns everything that it could.
  */
 class Parser(private val text: String) {
@@ -60,7 +60,7 @@ class Parser(private val text: String) {
             }
             val expression = expression()
             // A name on its own is a call that leaves out its parentheses, but for true, false and null
-            add(if (expression is NameReference && token.text !in literals) Call(expression.identifier, null, null, expression.range) else expression)
+            add(if (expression is NameReference && expression.index == null && token.text !in literals) Call(expression.identifier, null, null, expression.range) else expression)
             separated = false
         }
     }
@@ -102,9 +102,28 @@ class Parser(private val text: String) {
         // Kotlin starts the arguments on the same line as the name; a lambda may start on the next line
         val arguments = if (at(TokenKind.LeftParen) && !current.lineBreakBefore) arguments() else null
         val lambda = if (at(TokenKind.LeftBrace)) block() else null
-        if (arguments == null && lambda == null) return NameReference(callee)
+        if (arguments == null && lambda == null) {
+            return NameReference(callee, if (at(TokenKind.LeftBracket) && !current.lineBreakBefore) index() else null)
+        }
         val end = lambda?.range ?: arguments!!.range
         return Call(callee, arguments, lambda, callee.range.cover(end))
+    }
+
+    /** The `[0]` after a name: which of several it is. */
+    private fun index(): Index {
+        val open = advance()
+        val number = if (at(TokenKind.Number) && !current.lineBreakBefore) advance() else null
+        val value = number?.text?.takeIf { text -> text.all { it in '0'..'9' } }?.toIntOrNull()
+        when {
+            number == null -> error(open.range, "Expected a number after '['")
+            value == null -> error(number.range, "Expected a whole number between '[' and ']'")
+        }
+        val end = number?.range ?: open.range
+        if (at(TokenKind.RightBracket) && !current.lineBreakBefore) {
+            return Index(value, number?.range, open.range.cover(advance().range), closed = true)
+        }
+        error(end, "Missing ']' after the number")
+        return Index(value, number?.range, open.range.cover(end), closed = false)
     }
 
     private fun arguments(): ArgumentList {

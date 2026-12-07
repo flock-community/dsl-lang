@@ -1,6 +1,7 @@
 package community.flock.dsl.language.analysis
 
 import community.flock.dsl.language.schema.Keyword
+import community.flock.dsl.language.schema.Parameter
 import community.flock.dsl.language.schema.Schema
 import community.flock.dsl.language.syntax.Call
 import community.flock.dsl.language.syntax.Expression
@@ -51,21 +52,34 @@ class Completion(private val script: Script, private val schema: Schema) {
         return suggestions.map { (keyword, required) ->
             val name = keyword.name.escaped()
             val block = if (keyword.block != null && !hasBlock) " {\n\t$0\n}" else ""
+            // What has to be given gets a place; what may be left out is not written
+            val needed = keyword.arguments?.filter { !it.optional }
             val snippet = when {
                 hasArguments -> name
                 // The parentheses of a keyword with a block are left out when it has nothing to put in them
                 keyword.arguments == null -> if (keyword.block != null) name + block else "$name($1)"
-                keyword.arguments.isEmpty() -> if (keyword.block != null) name + block else "$name()"
-                else -> name + keyword.arguments.mapIndexed { index, kind -> placeholder(index + 1, kind) }.joinToString(", ", "(", ")") + block
+                needed.isNullOrEmpty() -> when {
+                    keyword.block != null -> name + block
+                    keyword.arguments.isEmpty() -> "$name()"
+                    else -> "$name($1)"
+                }
+
+                else -> name + needed.mapIndexed { index, parameter -> placeholder(index + 1, parameter) }.joinToString(", ", "(", ")") + block
             }
             Proposal(keyword, snippet, required)
         }
     }
 
-    private fun placeholder(index: Int, kind: String): String = when (kind) {
-        Keyword.STRING -> "\"$$index\""
-        Keyword.BOOLEAN -> "\${$index|true,false|}"
-        else -> "$$index"
+    private fun placeholder(index: Int, parameter: Parameter): String {
+        val enum = parameter.enum?.map { Parameter.written(it) }
+        return when {
+            // A choice has its values between commas and bars, so a value with one of those is typed
+            enum != null -> if (enum.any { ',' in it || '|' in it || '$' in it || '}' in it || '\\' in it }) "$$index" else "\${$index|${enum.joinToString(",")}|}"
+            parameter.ref != null -> "$$index"
+            parameter.type == Keyword.STRING || parameter.type == Keyword.NAME -> "\"$$index\""
+            parameter.type == Keyword.BOOLEAN -> "\${$index|true,false|}"
+            else -> "$$index"
+        }
     }
 
     /** In a snippet a `$`, a `}` and a `\` are written with a `\` before them. */

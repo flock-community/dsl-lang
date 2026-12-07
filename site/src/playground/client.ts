@@ -42,13 +42,25 @@ export interface FoldingRange {
 
 export interface CompletionItem {
   label: string;
-  /** 14 a keyword, 3 a function */
+  /** 14 a keyword, 3 a function; in an argument 20 a value of an enum, 18 a reference, 12 a boolean, 5 a name */
   kind: number;
   detail?: string;
   documentation?: string;
   insertText?: string;
   /** 2 when insertText is a snippet */
   insertTextFormat?: number;
+  /** What to write and in the place of what, for what fits in an argument */
+  textEdit?: { range: Range; newText: string };
+}
+
+export interface Location {
+  uri: string;
+  range: Range;
+}
+
+export interface Hover {
+  contents: { kind: string; value: string };
+  range: Range;
 }
 
 interface Message {

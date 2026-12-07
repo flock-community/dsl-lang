@@ -49,13 +49,18 @@ my-project/
     "kotlin": { "description": "Allows what compiled Kotlin uses everywhere.", "arguments": [] },
     "pkg": {
       "description": "A package, and what it may use.",
-      "arguments": ["string"],
+      "arguments": [{ "name": "name", "type": "string" }],
       "block": ["flat", "allow"],
       "required": ["allow"],
       "single": ["flat"]
     },
     "flat": { "arguments": [] },
-    "allow": { "arguments": ["string"] }
+    "allow": {
+      "arguments": [
+        { "name": "name", "type": "string" },
+        { "name": "transitive", "type": "boolean", "optional": true }
+      ]
+    }
   }
 }
 ```
@@ -67,7 +72,8 @@ my-project/
 | `keywords.<name>.block` | The keywords that may stand in its block. A keyword without `block` takes no block. |
 | `keywords.<name>.required` | The keywords of `block` that have to stand in its block, at least once. |
 | `keywords.<name>.single` | The keywords of `block` that may stand in its block at most once. |
-| `keywords.<name>.arguments` | Of what kind each of its arguments is: `string`, `number`, `boolean` or `any`. `[]` when it takes none. Used when the keyword is [completed](#completion); a script is not checked against it. |
+| `keywords.<name>.arguments` | What it takes between its parentheses: for each argument its `name` and its `type`, `enum` or `ref`. `[]` when it takes none. A script is checked against it: see [Arguments and references](arguments.md). |
+| `types` | The types the schema names itself, such as an enum that more keywords use. |
 | `keywords.<name>.description` | Shown with the keyword when it is completed. |
 
 ## What is checked
@@ -91,8 +97,11 @@ byterails {
 }
 ```
 
-What a keyword takes between its parentheses is free: any number of arguments, of any kind, named or not. A
-keyword means the same wherever it stands. How often it may be used is free, unless the keyword of the block says
+The arguments of a keyword are checked against its `arguments`: how many there are, their names, and the type of
+each. A value between quotes is a string, and a name without quotes refers to another statement:
+[Arguments and references](arguments.md) has all of it. Only a keyword without `arguments` takes anything.
+
+A keyword means the same wherever it stands. How often it may be used is free, unless the keyword of the block says
 otherwise:
 
 | | The keyword stands in the block |
@@ -111,15 +120,18 @@ Completion offers the keywords that fit where the cursor is: those of `root` at 
 
 | The keyword | `arguments` | What is written |
 |---|---|---|
-| Takes a string | `["string"]` | `allow("")`, with the cursor between the quotes |
-| Takes something else | `["number"]`, or no `arguments` | `replicas()`, with the cursor between the parentheses |
+| Takes a string | one of the type `string` or `name` | `allow("")`, with the cursor between the quotes |
+| Takes something else | a `number`, a `ref`, or no `arguments` | `replicas()`, with the cursor between the parentheses |
 | Takes nothing | `[]` | `flat()` |
 | Has a block | no `arguments`, or `[]` | `byterails {`, the cursor on a line of its own, and `}` |
-| Has arguments and a block | `["string"]` | `pkg("") {`, a line, and `}`: Tab takes the cursor from the quotes to the block |
+| Has arguments and a block | a `string` | `pkg("") {`, a line, and `}`: Tab takes the cursor from the quotes to the block |
 
-With more arguments, as in `["string", "boolean"]`, there is a place for each, with a comma between them, and Tab
-goes from one to the next; a `boolean` offers `true` and `false`. What the script already has is not written again:
-a name that is changed before its `(` stays a name.
+With more arguments there is a place for each, with a comma between them, and Tab goes from one to the next; a
+`boolean` offers `true` and `false`, and an enum its values. An argument that is `optional` is not written. What the
+script already has is not written again: a name that is changed before its `(` stays a name.
+
+Between the parentheses completion offers what the argument takes: the values of an enum, the statements a
+reference may point at, and the names of the arguments that are not given yet.
 
 This needs an editor that says it has snippets, as VS Code does. In any other, completion writes the name alone.
 
@@ -127,10 +139,9 @@ A keyword that the block requires is shown as `required`, and those come first i
 
 ## A schema that cannot be used
 
-A schema that is not valid JSON, that names a keyword that is not in `keywords` or a kind of argument that there is
-not, or in which a `required` or `single` names one that is not in the `block` of that keyword, is a warning on the
-first line
-of the script, which is then checked for syntax errors only. A script without a schema is checked for syntax errors
+A schema that is not valid JSON, that names a keyword that is not in `keywords` or a type of argument that there is
+not, that has an argument without a name, or in which a `required` or `single` names one that is not in the `block`
+of that keyword, is a warning on the first line of the script, which is then checked for syntax errors only. A script without a schema is checked for syntax errors
 only too, without a warning.
 
 ## An example

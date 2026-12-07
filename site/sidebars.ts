@@ -9,7 +9,7 @@ const sidebars: SidebarsConfig = {
       type: "category",
       label: "Schemas",
       link: { type: "doc", id: "schemas/index" },
-      items: ["schemas/lookup"],
+      items: ["schemas/arguments", "schemas/lookup"],
     },
     "server/index",
     {

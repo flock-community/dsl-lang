@@ -109,11 +109,13 @@ editor marks, in the same words.
 
 ```java
 import community.flock.dsl.language.schema.Keyword;
+import community.flock.dsl.language.schema.Parameter;
 import community.flock.dsl.language.schema.Schema;
 
 Schema schema = new Schema(List.of("service"), List.of(
     new Keyword("service", List.of("replicas", "routes"), "A service."),   // name, block, description
-    new Keyword("replicas", null, null, List.of("number")),                // and arguments, for completion
+    new Keyword("replicas", null, null,                                    // and arguments, which are checked
+        List.of(new Parameter("count", "number"))),
     new Keyword("routes", List.of("post"), null, null, List.of("post")),   // and what the block requires
     new Keyword("post")));
 

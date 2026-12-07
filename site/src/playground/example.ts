@@ -2,75 +2,96 @@
 
 export const schema = `{
   "root": ["service"],
+  "types": {
+    "method": {
+      "description": "How the request is made.",
+      "enum": ["GET", "POST", "PUT", "DELETE"]
+    }
+  },
   "keywords": {
     "service": {
       "description": "A service, and what it runs with.",
-      "arguments": ["string"],
-      "block": ["replicas", "strict", "uses", "env", "routes"],
+      "arguments": [{ "name": "name", "type": "name" }],
+      "block": ["replicas", "strict", "uses", "env", "database", "routes"],
       "required": ["routes"],
       "single": ["replicas", "strict", "routes"]
     },
     "replicas": {
       "description": "How many instances of the service run.",
-      "arguments": ["number"]
+      "arguments": [{ "name": "count", "type": "number" }]
     },
     "strict": {
       "description": "Refuses a request the service does not know.",
       "arguments": []
     },
     "uses": {
-      "description": "A class of another service that this one calls.",
-      "arguments": ["string"]
+      "description": "Another service that this one calls.",
+      "arguments": [{ "name": "service", "ref": "service" }]
     },
     "env": {
       "description": "A variable of the environment, and its value.",
-      "arguments": ["string", "any"]
+      "arguments": [
+        { "name": "name", "type": "string" },
+        { "name": "value", "type": "any" }
+      ]
+    },
+    "database": {
+      "description": "A database of the service.",
+      "arguments": [
+        { "name": "name", "type": "name" },
+        { "name": "engine", "enum": ["postgres", "mysql"], "optional": true }
+      ]
     },
     "routes": {
       "description": "The requests the service answers.",
-      "block": ["get", "post"]
+      "block": ["route"]
     },
-    "get": {
-      "description": "A request that reads.",
-      "arguments": ["string"],
+    "route": {
+      "description": "A request, and what it needs.",
+      "arguments": [
+        { "name": "method", "type": "method" },
+        { "name": "path", "type": "string" },
+        { "name": "auth", "type": "boolean", "optional": true },
+        { "name": "stores", "ref": "database", "optional": true }
+      ],
       "block": ["cache"],
       "single": ["cache"]
     },
-    "post": {
-      "description": "A request that writes, and whether it needs a login.",
-      "arguments": ["string", "boolean"]
-    },
     "cache": {
       "description": "For how many seconds an answer is kept.",
-      "arguments": ["number"]
+      "arguments": [{ "name": "seconds", "type": "number" }]
     }
   }
 }
 `;
 
-export const script = `// The services of a shop, and what they may use.
-// Change something: remove routes, write replicas twice, or
-// press Ctrl+Space in a block to see what fits there.
-service("orders") {
-    replicas(3)
-    strict
-    uses("community.flock.payments.PaymentClient")
-    env("REGION", "eu-west-1")
-    env("TIMEOUT", 2.5)
+export const script = `// The services of a shop. The arguments are checked: a value
+// between quotes is a string, a name without quotes refers to a
+// statement. Ctrl-click payments in uses(payments) to go to it,
+// or press Ctrl+Space between parentheses to see what fits there.
+service("payments") {
+    database("ledger", engine = "postgres")
 
     routes {
-        get("/orders") {
-            cache(60)
-        }
-        get("/orders/{id}")
-        post("/orders", auth = true)
+        /* Paying needs a login */
+        route("POST", "/payments", auth = true, stores = ledger)
     }
 }
 
-service("payments") {
+service("orders") {
+    replicas(3)
+    strict
+    uses(payments)
+    env("REGION", "eu-west-1")
+    env("TIMEOUT", 2.5)
+    database("main")
+
     routes {
-        /* Paying needs a login */
-        post("/payments", auth = true)
+        route("GET", "/orders") {
+            cache(60)
+        }
+        route("GET", "/orders/{id}")
+        route("POST", "/orders", auth = true, stores = orders.main)
     }
 }
 `;

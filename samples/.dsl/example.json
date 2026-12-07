@@ -21,7 +21,7 @@
     },
     "pkg": {
       "description": "A package, and what it may use.",
-      "arguments": ["string"],
+      "arguments": [{ "name": "name", "type": "string" }],
       "block": ["flat", "exclusive", "allow"]
     },
     "flat": {
@@ -30,15 +30,15 @@
     },
     "allow": {
       "description": "A package or class this package may use.",
-      "arguments": ["string"]
+      "arguments": [{ "name": "name", "type": "string" }]
     },
     "exclusive": {
       "description": "A package or class only the packages that claim it may use.",
-      "arguments": ["string"]
+      "arguments": [{ "name": "name", "type": "string" }]
     },
     "exported": {
       "description": "A package of a slice that other slices may use.",
-      "arguments": ["string"]
+      "arguments": [{ "name": "name", "type": "string" }]
     }
   }
 }
