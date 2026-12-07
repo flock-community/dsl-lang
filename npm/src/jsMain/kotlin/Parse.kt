@@ -68,6 +68,7 @@ private fun value(value: DslValue): dynamic = obj {
             it.kind = "name"
             it.name = value.name
             it.index = value.index
+            it.key = value.key
         }
 
         is DslQualified -> {

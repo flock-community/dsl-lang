@@ -45,17 +45,37 @@ class Declaration internal constructor(val call: Call, val keyword: Keyword, val
 /** An argument of a statement and what the schema says of it. */
 internal class Bound(val argument: Argument, val parameter: Parameter)
 
-/** A part of a path as it is written: a name, and the index after it when it has one, as in `route[0]`. */
-data class PathStep(val text: String, val index: Int? = null) {
-    override fun toString(): String = if (index == null) text else "$text[$index]"
+/**
+ * A part of a path as it is written: the keyword of a statement, and which one it is: the one with the [name] of
+ * `database["main"]`, or the one at the [index] of `route[0]`. With neither it is the one statement of that keyword.
+ */
+data class PathStep(val text: String, val index: Int? = null, val name: String? = null) {
+    override fun toString(): String = when {
+        name != null -> "$text[${quoted(name)}]"
+        index != null -> "$text[$index]"
+        else -> text
+    }
+
+    companion object {
+        /** A name as a script writes it: between quotes, with a `\` before what would end or change it. */
+        fun quoted(name: String): String = "\"" + name.replace("\\", "\\\\").replace("\"", "\\\"").replace("$", "\\$") + "\""
+    }
 }
 
 /**
- * A part of a reference: `services` and `route[0]` in `services.route[0]`. [target] is what it points at, when it
- * does. It is [byName] when it names the statement by its name, not by its keyword.
+ * A part of a reference: `service["orders"]` and `route[0]` in `service["orders"].route[0]`. [text] is its keyword
+ * and [target] what it points at, when it does. It is [byName] when it says which statement by its name, and then
+ * [nameLiteral] is where that name is written, with its quotes, and [nameRange] without them.
  */
-class Step(val text: String, val range: TextRange, val target: Declaration?, val index: Int? = null) {
-    val byName: Boolean get() = index == null && target?.name == text
+class Step(
+    val text: String,
+    val range: TextRange,
+    val target: Declaration?,
+    val index: Int? = null,
+    val nameLiteral: TextRange? = null,
+    val nameRange: TextRange? = null,
+) {
+    val byName: Boolean get() = nameLiteral != null
 }
 
 /** An argument that refers to a statement, as a path of [steps]. [target] is the statement, when there is one. */
@@ -71,10 +91,11 @@ data class Edit(val range: TextRange, val text: String)
  * what each points at, the values of enums, and what is wrong with the arguments. It is worked out once, and is
  * what the checks, the completion and the navigation of an editor all go by.
  *
- * A value between quotes is always a string. A name without quotes is a reference: a name on its own, or a path of
- * names with dots between them, where each step goes into the block of the one before it. A step names a statement
- * by its name, or by its keyword; with an index, as in `route[0]`, it is one of the statements of that keyword in
- * the block, counted from 0. The first step is looked for in the whole script, and at the top of it with an index.
+ * A value between quotes is always a string. A reference is written without quotes, and always with the keyword of
+ * what it refers to: `service["orders"]` is the service with that name, `route[0]` the first route, and `settings`
+ * the one statement of that keyword. A path has a dot between its steps, as in `service["orders"].database["main"]`,
+ * and each step goes into the block of the one before it. The first step is looked for in the whole script, and at
+ * the top of it with an index.
  */
 class References(private val script: Script, private val schema: Schema) {
     private val all = mutableListOf<Declaration>()
@@ -209,61 +230,65 @@ class References(private val script: Script, private val schema: Schema) {
         val allowed = parameter.ref.orEmpty()
         val names = path(value)
         if (names == null) {
-            val hint = if (value is StringLiteral) ", written without quotes" else ""
+            // A string where a reference belongs is most likely the name of what is meant
+            val hint = if (value is StringLiteral && allowed.isNotEmpty()) ": write ${PathStep(allowed.first(), name = value.value)}" else ""
             return error(value.range, "Expected ${parameter.describe()}$hint", INVALID_ARGUMENT)
         }
-        val texts = names.map { PathStep(it.identifier.name, it.index?.value) }
+        // An index that was not read is a syntax error already
+        if (names.any { it.index != null && it.index.value == null && it.index.name == null }) return
+        val texts = names.map { PathStep(it.identifier.name, it.index?.value, it.index?.name?.value) }
         val (chains, matched) = chains(texts)
         // As far as the path goes to one statement, each step points at it
         fun steps(chain: List<Declaration>?) = names.mapIndexed { index, name ->
             val target = if (chain != null) chain.getOrNull(index) else chains.map { it.getOrNull(index) }.distinct().singleOrNull()
-            Step(name.identifier.name, name.range, target, name.index?.value)
+            val literal = name.index?.name
+            Step(name.identifier.name, name.range, target, name.index?.value, literal?.range, literal?.contentRange)
         }
         if (matched < names.size) {
             found += Reference(value.range, steps(null))
-            val step = names[matched]
-            val text = step.identifier.name
-            // Where the step was looked for: at the top of the script, or in the blocks of the step before it
-            val scope = if (matched == 0) top else chains.flatMap { it.last().children }
-            val where = if (matched == 0) "The script" else "'${texts[matched - 1].text}'"
-            val count = scope.count { it.keyword.name == text }
-            val message = when {
-                // An index that was not read is a syntax error already
-                step.index != null && step.index.value == null -> return
-                step.index != null && count > 0 ->
-                    "$where has $count '$text': the index goes ${if (count == 1) "no further than 0" else "from 0 to ${count - 1}"}"
-
-                step.index != null -> "$where has no '$text'"
-                matched > 0 -> {
-                    val has = scope.map { it.label }.distinct()
-                    "$where has no '$text'" + if (has.isEmpty()) "" else ". It has: ${has.joinToString(", ")}"
-                }
-
-                names.size > 1 -> "Unknown '$text'"
-                else -> {
-                    val declared = all.filter { it.keyword.name in allowed }.map { it.label }.distinct()
-                    "Unknown ${allowed.joinToString(" or ")} '$text'" + if (declared.isEmpty()) "" else ". Declared: ${declared.joinToString(", ")}"
-                }
+            val step = texts[matched]
+            // Where the step was looked for: in the script, or in the blocks of the step before it
+            val scope = when {
+                matched > 0 -> chains.flatMap { it.last().children }
+                step.index != null -> top
+                else -> all
             }
-            return error(step.range, message, UNRESOLVED_REFERENCE)
+            val where = if (matched == 0) "The script" else "'${texts[matched - 1]}'"
+            val same = scope.filter { it.keyword.name == step.text }
+            val message = when {
+                // A name on its own is most likely the name of what is meant, without its keyword
+                schema[step.text] == null -> {
+                    val meant = all.firstOrNull { matched == 0 && names.size == 1 && step.index == null && step.name == null && it.name == step.text && it.keyword.name in allowed }
+                    if (meant != null) {
+                        "Expected ${parameter.describe()}: write ${PathStep(meant.keyword.name, name = step.text)}"
+                    } else {
+                        "'${step.text}' is not a keyword. A reference names the keyword of what it refers to, as in ${PathStep(allowed.firstOrNull() ?: "keyword", name = "name")}"
+                    }
+                }
+
+                same.isEmpty() -> "$where has no '${step.text}'"
+                step.name != null -> {
+                    val declared = same.mapNotNull { it.name }.distinct()
+                    "Unknown ${step.text} '${step.name}'" + if (declared.isEmpty()) "" else ". Declared: ${declared.joinToString(", ")}"
+                }
+
+                else -> "$where has ${same.size} '${step.text}': the index goes ${if (same.size == 1) "no further than 0" else "from 0 to ${same.size - 1}"}"
+            }
+            return error(names[matched].range, message, UNRESOLVED_REFERENCE)
         }
         val fitting = chains.filter { it.last().keyword.name in allowed }
         if (fitting.isEmpty()) {
             found += Reference(value.range, steps(null))
-            val other = chains.first().last()
-            return error(value.range, "Expected ${parameter.describe()}, but '${texts.last()}' is a ${other.keyword.name}", UNRESOLVED_REFERENCE)
+            return error(value.range, "Expected ${parameter.describe()}, but '${texts.last()}' is a ${chains.first().last().keyword.name}", UNRESOLVED_REFERENCE)
         }
         // Of several, the one that starts at the top of the script
         val chain = fitting.singleOrNull() ?: fitting.singleOrNull { it.first().parent == null }
         found += Reference(value.range, steps(chain))
         if (chain == null) {
             val last = texts.last().text
-            val what = if (fitting.all { it.last().name == last }) "have that name" else "are a '$last'"
-            error(
-                value.range,
-                "'$last' is ambiguous: ${fitting.size} statements $what. Give each a name of its own, or write which one it is: $last[0]",
-                AMBIGUOUS_REFERENCE,
-            )
+            val named = fitting.mapNotNull { it.last().name }.firstOrNull()
+            val which = if (named != null) PathStep(last, name = named).toString() else "$last[0]"
+            error(value.range, "'$last' is ambiguous: ${fitting.size} statements are a '$last'. Write which one it is, as in $which", AMBIGUOUS_REFERENCE)
         }
     }
 
@@ -280,12 +305,16 @@ class References(private val script: Script, private val schema: Schema) {
     }
 
     /**
-     * The statements of [scope] that a [step] names: those with that name, or else those of that keyword. With an
-     * index it is the one statement of that keyword at that place in the scope.
+     * The statements of [scope] that a [step] means: those of its keyword, of which the one with its name or at its
+     * index when it has one.
      */
-    private fun match(scope: List<Declaration>, step: PathStep): List<Declaration> = when (step.index) {
-        null -> scope.filter { it.name == step.text }.ifEmpty { scope.filter { it.keyword.name == step.text } }
-        else -> listOfNotNull(scope.filter { it.keyword.name == step.text }.getOrNull(step.index))
+    private fun match(scope: List<Declaration>, step: PathStep): List<Declaration> {
+        val same = scope.filter { it.keyword.name == step.text }
+        return when {
+            step.name != null -> same.filter { it.name == step.name }
+            step.index != null -> listOfNotNull(same.getOrNull(step.index))
+            else -> same
+        }
     }
 
     /**
@@ -364,7 +393,7 @@ class References(private val script: Script, private val schema: Schema) {
     /** Where the name at [offset] is written, when it can be changed: that of a statement with a name, or a reference to one. */
     fun renameable(offset: Int): TextRange? {
         val step = stepAt(offset)
-        if (step != null) return step.range.takeIf { step.byName }
+        if (step != null) return step.nameRange?.takeIf { step.target?.name != null }
         val declaration = declarationAt(offset) ?: return null
         return declaration.nameRange?.takeIf { it.start <= offset && offset <= it.end }
     }
@@ -377,9 +406,8 @@ class References(private val script: Script, private val schema: Schema) {
         renameable(offset) ?: return null
         val declaration = targetAt(offset) ?: return null
         val literal = declaration.nameLiteral ?: return null
-        val quoted = "\"" + newName.replace("\\", "\\\\").replace("\"", "\\\"").replace("$", "\\$") + "\""
-        val bare = if (Keyword.isName(newName) && newName !in literals) newName else "`$newName`"
-        return (listOf(Edit(literal, quoted)) + usages(declaration).filter { it.byName }.map { Edit(it.range, bare) }).sortedBy { it.range.start }
+        val quoted = PathStep.quoted(newName)
+        return (listOf(Edit(literal, quoted)) + usages(declaration).mapNotNull { step -> step.nameLiteral?.let { Edit(it, quoted) } }).sortedBy { it.range.start }
     }
 
     companion object {
@@ -395,7 +423,7 @@ class References(private val script: Script, private val schema: Schema) {
         /** Kotlin literals that read as a name. */
         internal val literals = setOf("true", "false", "null")
 
-        /** Whether a name can be the new name of a statement: it fits on a line, between quotes and between backticks. */
-        fun isValidName(name: String): Boolean = name.isNotEmpty() && name.none { it == '`' || it == '\n' || it == '\r' }
+        /** Whether a name can be the new name of a statement: it is not empty and fits on a line. */
+        fun isValidName(name: String): Boolean = name.isNotEmpty() && name.none { it == '\n' || it == '\r' }
     }
 }

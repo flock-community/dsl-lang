@@ -49,10 +49,10 @@ class ReferencesTest {
             route("GET", "/orders", retries = 3)
         }
         service("billing") {
-            uses(orders)
+            uses(service["orders"])
         }
-        run(orders)
-        run(billing.route)
+        run(service["orders"])
+        run(service["billing"].route)
     """.trimIndent()
 
     private fun request(method: String, params: String): JsonElement {
@@ -97,7 +97,7 @@ class ReferencesTest {
 
     @Test
     fun a_script_that_fits_the_schema_has_no_problems() {
-        assertEquals(emptyList(), open(script.replace("run(billing.route)", "run(orders.route)")))
+        assertEquals(emptyList(), open(script.replace("run(service[\"billing\"].route)", "run(service[\"orders\"].route)")))
     }
 
     @Test
@@ -108,25 +108,26 @@ class ReferencesTest {
                 "2 is not allowed. Expected one of 0, 1, 3",
                 "Unknown service 'payments'. Declared: orders",
             ),
-            open("service(\"orders\") {\n    route(\"PUT\", \"/\", 2)\n    uses(payments)\n}"),
+            open("service(\"orders\") {\n    route(\"PUT\", \"/\", 2)\n    uses(service[\"payments\"])\n}"),
         )
     }
 
     @Test
     fun a_reference_goes_to_its_statement_and_a_statement_to_its_references() {
         open(script)
-        // uses(orders), and the first step of billing.route
+        // uses(service["orders"]), on the keyword and on the name, and the first step of service["billing"].route
         assertEquals(listOf("0:9-0:15"), request("textDocument/definition", at(4, 11)).jsonArray.map(::range))
+        assertEquals(listOf("0:9-0:15"), request("textDocument/definition", at(4, 20)).jsonArray.map(::range))
         assertEquals(listOf("3:9-3:16"), request("textDocument/definition", at(7, 6)).jsonArray.map(::range))
         // On the name of the statement: where it is referred to
-        assertEquals(listOf("4:9-4:15", "6:4-6:10"), request("textDocument/definition", at(0, 10)).jsonArray.map(::range))
-        assertEquals(listOf("4:9-4:15", "6:4-6:10"), request("textDocument/references", at(4, 11)).jsonArray.map(::range))
+        assertEquals(listOf("4:9-4:26", "6:4-6:21"), request("textDocument/definition", at(0, 10)).jsonArray.map(::range))
+        assertEquals(listOf("4:9-4:26", "6:4-6:21"), request("textDocument/references", at(4, 11)).jsonArray.map(::range))
         assertEquals(
-            listOf("0:9-0:15", "4:9-4:15", "6:4-6:10"),
+            listOf("0:9-0:15", "4:9-4:26", "6:4-6:21"),
             request("textDocument/references", at(4, 11, ""","context":{"includeDeclaration":true}""")).jsonArray.map(::range),
         )
         assertEquals(
-            listOf("0:9-0:15 3", "4:9-4:15 2", "6:4-6:10 2"),
+            listOf("0:9-0:15 3", "4:9-4:26 2", "6:4-6:21 2"),
             request("textDocument/documentHighlight", at(6, 5)).jsonArray.map { "${range(it)} ${it.jsonObject.getValue("kind").jsonPrimitive.int}" },
         )
         assertEquals(emptyList(), request("textDocument/definition", at(1, 6)).jsonArray.map(::range))
@@ -137,26 +138,27 @@ class ReferencesTest {
         open(script)
         val hover = request("textDocument/hover", at(4, 11)).jsonObject
         assertEquals("**service** `orders`\n\nA service.\n\nLine 1", hover.getValue("contents").jsonObject.getValue("value").jsonPrimitive.content)
-        assertEquals("4:9-4:15", range(hover))
+        assertEquals("4:9-4:26", range(hover))
         assertEquals(JsonNull, request("textDocument/hover", at(1, 6)))
     }
 
     @Test
     fun a_statement_is_renamed_with_its_references() {
         open(script)
-        assertEquals("4:9-4:15", range(JsonObject(mapOf("range" to request("textDocument/prepareRename", at(4, 11))))))
+        // The name between the quotes is what is renamed
+        assertEquals("4:18-4:24", range(JsonObject(mapOf("range" to request("textDocument/prepareRename", at(4, 20))))))
         assertEquals(JsonNull, request("textDocument/prepareRename", at(1, 6)))
-        val edits = request("textDocument/rename", at(4, 11, ""","newName":"sales"""")).jsonObject.getValue("changes").jsonObject.getValue(uri).jsonArray
+        val edits = request("textDocument/rename", at(4, 20, ""","newName":"sales"""")).jsonObject.getValue("changes").jsonObject.getValue(uri).jsonArray
         assertEquals(
-            listOf("0:8-0:16 \"sales\"", "4:9-4:15 sales", "6:4-6:10 sales"),
+            listOf("0:8-0:16 \"sales\"", "4:17-4:25 \"sales\"", "6:12-6:20 \"sales\""),
             edits.map { "${range(it)} ${it.jsonObject.getValue("newText").jsonPrimitive.content}" },
         )
-        assertEquals(-32602, request("textDocument/rename", at(4, 11, ",\"newName\":\"\"")).jsonObject.getValue("code").jsonPrimitive.int)
+        assertEquals(-32602, request("textDocument/rename", at(4, 20, ",\"newName\":\"\"")).jsonObject.getValue("code").jsonPrimitive.int)
     }
 
     @Test
     fun what_fits_in_an_argument_is_completed() {
-        open("service(\"orders\") {\n    route()\n    route(\"\")\n    uses()\n}\nrun(orders.)")
+        open("service(\"orders\") {\n    route()\n    route(\"\")\n    uses()\n}\nrun(service[\"orders\"].)\nrun(service[])")
         fun complete(line: Int, character: Int) = request("textDocument/completion", at(line, character)).jsonArray.map {
             val item = it.jsonObject
             "${item.getValue("label").jsonPrimitive.content} ${item.getValue("kind").jsonPrimitive.int} ${range(item.getValue("textEdit"))} ${item.getValue("textEdit").jsonObject.getValue("newText").jsonPrimitive.content}"
@@ -173,8 +175,9 @@ class ReferencesTest {
         )
         // Between the quotes: the text alone
         assertEquals(listOf("GET 20 2:11-2:11 GET", "POST 20 2:11-2:11 POST"), complete(2, 11))
-        assertEquals(listOf("orders 18 3:9-3:9 orders"), complete(3, 9))
-        assertEquals(listOf("route[0] 18 5:11-5:11 route[0]", "route[1] 18 5:11-5:11 route[1]"), complete(5, 11))
+        assertEquals(listOf("service[\"orders\"] 18 3:9-3:9 service[\"orders\"]"), complete(3, 9))
+        assertEquals(listOf("route[0] 18 5:22-5:22 route[0]", "route[1] 18 5:22-5:22 route[1]"), complete(5, 22))
+        assertEquals(listOf("\"orders\" 18 6:12-6:12 \"orders\""), complete(6, 12))
     }
 
     @Test

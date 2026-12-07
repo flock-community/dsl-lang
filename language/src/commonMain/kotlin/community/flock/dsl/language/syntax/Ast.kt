@@ -65,17 +65,18 @@ data class NumberLiteral(val token: Token) : Expression {
 
 /**
  * A name on its own as a value, such as `true` or a constant. As a statement it is a [Call], but for `true`, `false`
- * and `null`. With an [index] after it, as in `route[0]`, it is one of several.
+ * and `null`. With an [index] after it, as in `route[0]` or `database["main"]`, it is one of several.
  */
 data class NameReference(val identifier: Identifier, val index: Index? = null) : Expression {
     override val range: TextRange get() = index?.let { identifier.range.cover(it.range) } ?: identifier.range
 }
 
 /**
- * The `[0]` after a name. [value] is the number, and null when there is none or it is not a whole number;
- * [valueRange] is where it is written. [closed] is false when the closing bracket is missing.
+ * The `[0]` or `["main"]` after a name: which one it is, by its place or by its name. [value] is the number, and
+ * [name] the string; both are null when there is neither, or the number is not a whole number. [valueRange] is where
+ * the number or the string is written. [closed] is false when the closing bracket is missing.
  */
-data class Index(val value: Int?, val valueRange: TextRange?, val range: TextRange, val closed: Boolean)
+data class Index(val value: Int?, val valueRange: TextRange?, val range: TextRange, val closed: Boolean, val name: StringLiteral? = null)
 
 /** `receiver.selector`; [selector] is null when the name after the dot is missing. */
 data class QualifiedExpression(val receiver: Expression, val selector: Expression?, override val range: TextRange) :

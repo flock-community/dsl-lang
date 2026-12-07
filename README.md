@@ -191,30 +191,31 @@ A keyword that the block requires is shown as `required`, and those come first i
 - `optional`: the argument may be left out.
 
 A script gives the arguments in the order of the schema, or by name: `route("GET", "/orders", auth = true)`. **A
-value between quotes is always a string, and a name without quotes is always a reference**:
+value between quotes is always a string. A reference is written without quotes, with the keyword of what it refers
+to**:
 
 ```
 service("payments") {
     database("ledger")
-    route("POST", "/payments", auth = true, stores = ledger)
+    route("POST", "/payments", auth = true, stores = database["ledger"])
 }
 service("orders") {
     database("main")
-    uses(payments)                            the service "payments"
-    uses(payment)                             Unknown service 'payment'. Declared: payments, orders
-    uses("payments")                          Expected a reference to a service, written without quotes
+    uses(service["payments"])                 the service "payments"
+    uses(service["payment"])                  Unknown service 'payment'. Declared: payments, orders
+    uses("payments")                          Expected a reference to a service: write service["payments"]
     route("PATCH", "/orders")                 "PATCH" is not allowed. Expected one of "GET", "POST", "PUT", "DELETE"
     route("GET")                              'route' misses 'path': a string
-    route("GET", "/orders", stores = orders.main)
+    route("GET", "/orders", stores = service["orders"].database["main"])
 }
 ```
 
-A reference has to exist. It is a name, or a path with a dot between its steps, where each step goes into the block
-of the one before it: `orders.main` is the database `main` of the service `orders`. A step is the name of a
-statement, or its keyword when the block has one statement of that keyword. Of several statements of a keyword
-without a name, an index says which: `services.route[0]` is the first `route` in the block of `services`. The first
-step is looked for in the whole script, so a name needs no path. A reference that can mean more than one statement
-is an error.
+A reference has to exist. A step of it is the keyword of a statement, and which one it is: `service["orders"]` is
+the service with that name, `route[0]` the first `route`, counted from 0, and `settings` the one `settings` there
+is. A path has a dot between its steps, and each step goes into the block of the one before it:
+`service["orders"].database["main"]`. The first step is looked for in the whole script, and a name is of one
+statement of its keyword, so `database["main"]` is enough. A reference that can mean more than one statement is an
+error.
 
 The server knows what every reference points at. An editor completes what fits in an argument, goes from a
 reference to its statement and back, finds the references to a statement, renames a statement with its references,

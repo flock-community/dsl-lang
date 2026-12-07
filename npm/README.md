@@ -74,7 +74,7 @@ how it is written in the script.
 | `'number'` | `3`, `1_000`, `0xFF`, `1.5` | `value`, `null` when it is not a number |
 | `'boolean'` | `true`, `false` | `value` |
 | `'null'` | `null` | `value`, always `null` |
-| `'name'` | `STRICT`, `route[0]` | `name`, and `index`: the number between the brackets, or `null` |
+| `'name'` | `STRICT`, `route[0]`, `service["orders"]` | `name`; `index`, the number between the brackets, and `key`, the string between them: each `null` without one |
 | `'qualified'` | `Level.STRICT` | `receiver`, `selector`, `path` (`"Level.STRICT"`) |
 | `'block'` | `{ }` | `statements` |
 

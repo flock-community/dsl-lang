@@ -52,7 +52,7 @@ private class Reader(private val text: String, private val schema: Schema?) {
                 "true" -> DslBoolean(true, range, source)
                 "false" -> DslBoolean(false, range, source)
                 "null" -> DslNull(range, source)
-                else -> DslName(expression.identifier.name, range, source, expression.index?.value)
+                else -> DslName(expression.identifier.name, range, source, expression.index?.value, expression.index?.name?.value)
             }
 
             // A missing name after the dot is one of the problems; what is before it is still a value

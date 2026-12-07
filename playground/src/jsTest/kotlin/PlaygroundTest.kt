@@ -75,7 +75,7 @@ class PlaygroundTest {
 
     @Test
     fun aReferenceIsCheckedAndGoesToItsStatement() {
-        open("service(\"orders\") { routes { } }\nservice(\"billing\") {\n    routes { }\n    uses(orders)\n    uses(ordres)\n}\n")
+        open("service(\"orders\") { routes { } }\nservice(\"billing\") {\n    routes { }\n    uses(service[\"orders\"])\n    uses(service[\"ordres\"])\n}\n")
         assertEquals(listOf("Unknown service 'ordres'. Declared: orders, billing"), diagnostics().map { it.message.unsafeCast<String>() })
         receive(
             """{"jsonrpc":"2.0","id":2,"method":"textDocument/definition",""" +

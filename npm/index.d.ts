@@ -108,13 +108,14 @@ export interface DslNull extends DslNode {
 }
 
 /**
- * A name as a value, such as a constant: `STRICT`. A statement that is only a name is a `DslCall`. With an index
- * after it, as in `route[0]`, `index` is that number.
+ * A name as a value, such as a constant: `STRICT`. A statement that is only a name is a `DslCall`. With brackets
+ * after it, `index` is the number of `route[0]` and `key` the string of `database["main"]`.
  */
 export interface DslName extends DslNode {
   kind: 'name';
   name: string;
   index: number | null;
+  key: string | null;
 }
 
 /**

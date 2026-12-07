@@ -75,10 +75,11 @@ class Highlighter(private val script: Script, references: References? = null) {
         }
     }
 
-    /** A name, and the number of its index when it has one: `route[0]`. */
+    /** A name, and what is between its brackets when it has those: the number of `route[0]`, the string of `database["main"]`. */
     private fun name(name: NameReference, type: HighlightType) {
         add(name.identifier.range, type)
-        name.index?.valueRange?.let { add(it, HighlightType.Number) }
+        val index = name.index ?: return
+        index.valueRange?.let { add(it, if (index.name != null) HighlightType.String else HighlightType.Number) }
     }
 
     private fun call(call: Call) {

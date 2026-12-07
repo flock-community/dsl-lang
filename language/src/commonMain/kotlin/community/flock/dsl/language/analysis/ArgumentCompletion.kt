@@ -30,11 +30,11 @@ data class ValueProposal(
  * What fits in an argument, by what the schema says the keyword takes there:
  *
  * - the values of an enum, and `true` and `false` for a boolean
- * - for a reference, the statements it may point at: by their name, or by their keyword when they have none. After
- *   a dot, what is in the block of the step before it and leads to one
+ * - for a reference, the statements it may point at, each by its keyword and its name: `service["orders"]`. After a
+ *   dot, what is in the block of the step before it and leads to one; between the brackets, the names and the places
  * - the names of the arguments that can be given by name and are not given yet
  *
- * Between quotes there are only the strings of an enum: a reference is written without quotes.
+ * Between quotes there are only the strings of an enum, and the names between the brackets of a reference.
  */
 class ArgumentCompletion(private val script: Script, private val schema: Schema, private val references: References) {
     fun at(offset: Int): List<ValueProposal> {
@@ -77,23 +77,36 @@ class ArgumentCompletion(private val script: Script, private val schema: Schema,
                 members(references.targets(steps), allowed, range)
             }
 
-            // After the bracket of an index: which of the statements of that keyword
+            // Between the brackets: which of the statements of that keyword, by its name or by its place
             TokenKind.LeftBracket -> {
-                if (inString) return emptyList()
                 val argument = arguments.firstOrNull { it.range.start <= before.range.start && before.range.end <= it.range.end } ?: return emptyList()
                 val parameter = parameter(argument.name?.name, arguments.filter { it.name == null }.indexOf(argument), parameters)
                 val allowed = parameter?.ref ?: return emptyList()
                 val steps = steps(argument.value ?: return emptyList(), before.range.start) ?: return emptyList()
                 val keyword = steps.last().text
-                val scope = if (steps.size == 1) references.declarations.filter { it.parent == null } else references.targets(steps.dropLast(1)).flatMap { it.children }
+                val scope = if (steps.size == 1) references.declarations else references.targets(steps.dropLast(1)).flatMap { it.children }
                 val next = script.tokens.firstOrNull { !it.kind.isComment && it.range.start >= (typed?.range?.end ?: offset) }
                 val close = if (next?.kind == TokenKind.RightBracket) "" else "]"
                 val number = script.tokens.firstOrNull { it.kind == TokenKind.Number && it.range.start <= offset && offset <= it.range.end && it.range.start >= before.range.end }
-                scope.filter { it.keyword.name == keyword }.mapIndexedNotNull { index, declaration ->
-                    if (!leads(declaration, allowed)) return@mapIndexedNotNull null
-                    val line = script.text.substring(declaration.call.range.start, declaration.call.range.end).lineSequence().first().trim()
-                    ValueProposal(index.toString(), "$index$close", number?.range ?: range, ValueKind.Reference, line, declaration.keyword.description)
+                val same = scope.filter { it.keyword.name == keyword && leads(it, allowed) }
+                val named = same.mapNotNull { declaration ->
+                    val name = declaration.name ?: return@mapNotNull null
+                    // Between the quotes the name alone
+                    val text = if (inString) name else PathStep.quoted(name) + close
+                    ValueProposal(if (inString) name else PathStep.quoted(name), text, range, ValueKind.Reference, declaration.keyword.name, declaration.keyword.description)
                 }
+                // By its place only what has no name, and at the top of the script when it is the first step
+                val counted = if (steps.size == 1) scope.filter { it.parent == null } else scope
+                val placed = if (inString) {
+                    emptyList()
+                } else {
+                    counted.filter { it.keyword.name == keyword }.mapIndexedNotNull { index, declaration ->
+                        if (declaration.name != null || !leads(declaration, allowed)) return@mapIndexedNotNull null
+                        val line = script.text.substring(declaration.call.range.start, declaration.call.range.end).lineSequence().first().trim()
+                        ValueProposal(index.toString(), "$index$close", number?.range ?: range, ValueKind.Reference, line, declaration.keyword.description)
+                    }
+                }
+                (named + placed).distinctBy { it.text }
             }
 
             TokenKind.Equals -> {
@@ -149,7 +162,7 @@ class ArgumentCompletion(private val script: Script, private val schema: Schema,
         is NameReference -> when {
             value.identifier.range.end > end -> null
             // The index that is being written is not part of what comes before it
-            value.index != null && value.index.range.end <= end -> listOf(PathStep(value.identifier.name, value.index.value))
+            value.index != null && value.index.range.end <= end -> listOf(PathStep(value.identifier.name, value.index.value, value.index.name?.value))
             else -> listOf(PathStep(value.identifier.name))
         }
 
@@ -196,9 +209,9 @@ class ArgumentCompletion(private val script: Script, private val schema: Schema,
             proposal(shortest, declaration, range)
         }.distinctBy { it.text }
 
-    /** How a path names [declaration]: by its name, or by its keyword, with its place when there are more of that keyword. */
+    /** How a path means [declaration]: its keyword, with its name, or with its place when there are more of that keyword. */
     private fun step(declaration: Declaration): PathStep {
-        declaration.name?.let { return PathStep(it) }
+        declaration.name?.let { return PathStep(declaration.keyword.name, name = it) }
         val same = references.siblings(declaration).filter { it.keyword.name == declaration.keyword.name }
         return PathStep(declaration.keyword.name, if (same.size > 1) same.indexOf(declaration) else null)
     }
@@ -214,10 +227,7 @@ class ArgumentCompletion(private val script: Script, private val schema: Schema,
         declaration.keyword.name in allowed || declaration.children.any { leads(it, allowed) }
 
     private fun proposal(path: List<PathStep>, declaration: Declaration, range: TextRange): ValueProposal {
-        val text = path.joinToString(".") { step ->
-            val name = if (Keyword.isName(step.text) && step.text !in References.literals) step.text else "`${step.text}`"
-            if (step.index == null) name else "$name[${step.index}]"
-        }
+        val text = path.joinToString(".")
         return ValueProposal(text, text, range, ValueKind.Reference, declaration.keyword.name, declaration.keyword.description)
     }
 }

@@ -36,9 +36,14 @@ class ParserTest {
         assertEquals(1, selector.index!!.value)
         assertEquals("route[0]", "item(services.route[1], route[0])".substring(name!!.range.start, name.range.end))
         assertEquals(emptyList(), errors("item(services.route[1], route[0])"))
-        assertEquals(listOf("[" to "Expected a number after '['"), errors("item(route[])"))
+        assertEquals(listOf("[" to "Expected a name between quotes or a number after '['"), errors("item(route[])"))
         assertEquals(listOf("1.5" to "Expected a whole number between '[' and ']'"), errors("item(route[1.5])"))
         assertEquals(listOf("1" to "Missing ']' after the number", "1" to "Missing ')' to end the arguments of the call"), errors("item(route[1"))
+        // A name between the brackets says which one by its name
+        val named = assertIs<Call>(Parser("item(database[\"main\"])").parse().statements.single()).arguments!!.arguments.single().value
+        assertEquals("main", assertIs<NameReference>(named).index!!.name!!.value)
+        assertNull(named.index!!.value)
+        assertEquals(listOf("\"main\"" to "Missing ']' after the name", "\"main\"" to "Missing ')' to end the arguments of the call"), errors("item(database[\"main\""))
         // A statement is a call, and a call has no index
         assertIs<NameReference>(Parser("route[0]").parse().statements.single())
     }

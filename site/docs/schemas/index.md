@@ -98,7 +98,7 @@ byterails {
 ```
 
 The arguments of a keyword are checked against its `arguments`: how many there are, their names, and the type of
-each. A value between quotes is a string, and a name without quotes refers to another statement:
+each. A value between quotes is a string, and `service["orders"]` refers to another statement:
 [Arguments and references](arguments.md) has all of it. Only a keyword without `arguments` takes anything.
 
 A keyword means the same wherever it stands. How often it may be used is free, unless the keyword of the block says

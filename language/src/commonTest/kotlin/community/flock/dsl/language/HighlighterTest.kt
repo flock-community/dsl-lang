@@ -13,10 +13,10 @@ class HighlighterTest {
     }
 
     @Test
-    fun the_number_of_an_index_is_a_number() {
+    fun what_is_between_the_brackets_of_a_name_is_a_number_or_a_string() {
         assertEquals(
-            listOf("item Function", "services Variable", "0 Number", "route Property", "1 Number"),
-            highlights("item(services[0].route[1])"),
+            listOf("item Function", "service Variable", "\"orders\" String", "route Property", "1 Number"),
+            highlights("item(service[\"orders\"].route[1])"),
         )
     }
 

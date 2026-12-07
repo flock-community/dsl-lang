@@ -66,16 +66,16 @@ class ReferencesTest {
                 database("main")
                 replicas(3)
                 route("GET", "/orders")
-                route("POST", "/orders", true, create, 3)
-                route(path = "/orders", method = "POST", handler = create, auth = false)
+                route("POST", "/orders", true, handler["create"], 3)
+                route(path = "/orders", method = "POST", handler = handler["create"], auth = false)
             }
             service("billing") {
-                uses(orders)
+                uses(service["orders"])
             }
             run {
-                store(main)
-                store(orders.main)
-                store(billing)
+                store(database["main"])
+                store(service["orders"].database["main"])
+                store(service["billing"])
             }
         """.trimIndent()
         assertEquals(emptyList(), problems(text))
@@ -112,23 +112,31 @@ class ReferencesTest {
     }
 
     @Test
-    fun a_reference_has_to_exist() {
+    fun a_reference_has_to_exist_and_names_its_keyword() {
         assertEquals(
             listOf(
-                "ordres: unresolved-reference: Unknown service 'ordres'. Declared: orders, billing",
-                "\"orders\": invalid-argument: Expected a reference to a service, written without quotes",
-                "main: unresolved-reference: Expected a reference to a service, but 'main' is a database",
-                "cache: unresolved-reference: 'orders' has no 'cache'. It has: main",
+                "service[\"ordres\"]: unresolved-reference: Unknown service 'ordres'. Declared: orders, billing",
+                "\"orders\": invalid-argument: Expected a reference to a service: write service[\"orders\"]",
+                "orders: unresolved-reference: Expected a reference to a service: write service[\"orders\"]",
+                "nothing: unresolved-reference: 'nothing' is not a keyword. A reference names the keyword of what it refers to, as in service[\"name\"]",
+                "database[\"main\"]: unresolved-reference: Expected a reference to a service, but 'database[\"main\"]' is a database",
+                "database[\"cache\"]: unresolved-reference: Unknown database 'cache'. Declared: main",
+                "handler: unresolved-reference: 'service[\"orders\"]' has no 'handler'",
             ),
             problems(
                 """
                 service("orders") { database("main") }
                 service("billing") {
-                    uses(ordres)
+                    uses(service["ordres"])
                     uses("orders")
-                    uses(main)
+                    uses(orders)
+                    uses(nothing)
+                    uses(database["main"])
                 }
-                run { store(orders.cache) }
+                run {
+                    store(service["orders"].database["cache"])
+                    store(service["orders"].handler)
+                }
                 """.trimIndent(),
             ),
         )
@@ -147,19 +155,20 @@ class ReferencesTest {
                 group("nightly") { step { } }
             }
             run {
-                item(release.ship)
-                item(stages.nightly.step)
-                item(stages.build)
-                item(build)
-                store(build)
-                item(stages.release.step)
+                item(step["ship"])
+                item(group["release"].step["ship"])
+                item(stages.group["nightly"].step)
+                item(stages.step)
+                item(step["build"])
+                store(service["build"])
+                item(group["release"].step)
                 item(step)
             }
         """.trimIndent()
         assertEquals(
             listOf(
-                "stages.release.step: ambiguous-reference: 'step' is ambiguous: 2 statements are a 'step'. Give each a name of its own, or write which one it is: step[0]",
-                "step: ambiguous-reference: 'step' is ambiguous: 4 statements are a 'step'. Give each a name of its own, or write which one it is: step[0]",
+                "group[\"release\"].step: ambiguous-reference: 'step' is ambiguous: 2 statements are a 'step'. Write which one it is, as in step[\"ship\"]",
+                "step: ambiguous-reference: 'step' is ambiguous: 4 statements are a 'step'. Write which one it is, as in step[\"build\"]",
             ),
             problems(text),
         )
@@ -179,47 +188,43 @@ class ReferencesTest {
             run {
                 item(stages[0].step)
                 item(stages[0].step[0])
-                item(release.step[1])
+                item(group["release"].step[1])
                 item(stages[1].step)
-                item(stages[0].release.step[2])
+                item(stages[0].group["release"].step[2])
                 item(stages[2].step)
                 item(step[0])
                 item(stages[0].group[0])
-                item(release.queue[0])
+                item(group["release"].queue[0])
             }
         """.trimIndent()
         assertEquals(
             listOf(
-                "step[2]: unresolved-reference: 'release' has 2 'step': the index goes from 0 to 1",
+                "step[2]: unresolved-reference: 'group[\"release\"]' has 2 'step': the index goes from 0 to 1",
                 "stages[2]: unresolved-reference: The script has 2 'stages': the index goes from 0 to 1",
                 "step[0]: unresolved-reference: The script has no 'step'",
                 "stages[0].group[0]: unresolved-reference: Expected a reference to a step, but 'group[0]' is a group",
-                "queue[0]: unresolved-reference: 'release' has no 'queue'",
+                "queue[0]: unresolved-reference: 'queue' is not a keyword. A reference names the keyword of what it refers to, as in step[\"name\"]",
             ),
             problems(text),
         )
-        assertEquals("ship", target(text.replace("release.step[1]", "release.step[|1]")))
+        assertEquals("ship", target(text.replace("group[\"release\"].step[1]", "group[\"release\"].step[|1]")))
         assertEquals("step", target(text.replace("item(stages[1].step)", "item(stages[1].st|ep)")))
         assertEquals("stages", target(text.replace("item(stages[1].step)", "item(stag|es[1].step)")))
     }
 
     @Test
-    fun an_index_is_offered_and_written() {
+    fun what_can_be_referred_to_is_offered_with_its_keyword() {
         val text = "stages {\n step { }\n group(\"release\") {\n  step { }\n  step(\"ship\") { }\n }\n}\nrun { item(§) }"
         fun at(written: String) = values(text.replace("§", written))
-        assertEquals(listOf("stages.step", "release.step[0]", "ship"), at("|"))
-        assertEquals(listOf("0]", "1]"), at("release.step[|"))
-        assertEquals(listOf("0", "1"), at("release.step[|]"))
-        assertEquals(listOf("step[0]", "ship"), at("release.|"))
-        assertEquals(listOf("step", "release"), at("stages[0].|"))
-    }
-
-    @Test
-    fun a_reference_by_its_place_is_not_renamed() {
-        val text = "service(\"orders\") { }\nservice(\"b\") { uses(orders) }\nrun { store(service[0]) }"
-        val references = DslDocument(text, shop).references!!
-        assertEquals(listOf("\"sales\"", "sales"), references.rename(text.indexOf("orders)"), "sales")!!.map { it.text })
-        assertNull(references.rename(text.indexOf("service[0]") + 1, "sales"))
+        assertEquals(listOf("stages.step", "group[\"release\"].step[0]", "step[\"ship\"]"), at("|"))
+        assertEquals(listOf("stages.step", "group[\"release\"].step[0]", "step[\"ship\"]"), at("st|"))
+        assertEquals(listOf("\"ship\"]", "0]"), at("group[\"release\"].step[|"))
+        assertEquals(listOf("\"ship\"", "0"), at("group[\"release\"].step[|]"))
+        assertEquals(listOf("ship"), at("group[\"release\"].step[\"|\"]"))
+        assertEquals(listOf("ship"), at("step[\"sh|"))
+        assertEquals(listOf("\"release\"]"), at("group[|"))
+        assertEquals(listOf("step[0]", "step[\"ship\"]"), at("group[\"release\"].|"))
+        assertEquals(listOf("step", "group[\"release\"]"), at("stages[0].|"))
     }
 
     @Test
@@ -249,9 +254,10 @@ class ReferencesTest {
 
     @Test
     fun a_reference_points_at_its_statement() {
-        val text = "service(\"orders\") { database(\"main\") }\nstages { step { } }\nrun {\n store(orders.main)\n item(stages.step)\n}"
-        assertEquals("main", target(text.replace("orders.main", "orders.ma|in")))
-        assertEquals("orders", target(text.replace("orders.main", "ord|ers.main")))
+        val text = "service(\"orders\") { database(\"main\") }\nstages { step { } }\nrun {\n store(service[\"orders\"].database[\"main\"])\n item(stages.step)\n}"
+        assertEquals("main", target(text.replace("database[\"main\"])", "data|base[\"main\"])")))
+        assertEquals("main", target(text.replace("database[\"main\"])", "database[\"ma|in\"])")))
+        assertEquals("orders", target(text.replace("service[\"orders\"].", "serv|ice[\"orders\"].")))
         assertEquals("step", target(text.replace("stages.step)", "stages.st|ep)")))
         assertEquals("stages", target(text.replace("stages.step)", "|stages.step)")))
         assertEquals("orders", target(text.replace("(\"orders\")", "(\"ord|ers\")")))
@@ -260,14 +266,16 @@ class ReferencesTest {
 
     @Test
     fun a_statement_is_renamed_with_its_references() {
-        val text = "service(\"orders\") { }\nservice(\"b\") { uses(orders) }"
+        val text = "service(\"orders\") { }\nservice(\"b\") { uses(service[\"orders\"]) }\nrun { store(service[0]) }"
         val references = DslDocument(text, shop).references!!
-        fun renamed(name: String) = references.rename(text.indexOf("orders)") + 1, name)!!.reversed().fold(text) { result, edit ->
+        fun renamed(name: String) = references.rename(text.indexOf("orders\"])") + 1, name)!!.reversed().fold(text) { result, edit ->
             result.replaceRange(edit.range.start, edit.range.end, edit.text)
         }
-        assertEquals("service(\"sales\") { }\nservice(\"b\") { uses(sales) }", renamed("sales"))
-        assertEquals("service(\"web shop\") { }\nservice(\"b\") { uses(`web shop`) }", renamed("web shop"))
+        // The reference by its place stays as it is
+        assertEquals("service(\"sales\") { }\nservice(\"b\") { uses(service[\"sales\"]) }\nrun { store(service[0]) }", renamed("sales"))
+        assertEquals("service(\"web \\\"shop\\\"\") { }\nservice(\"b\") { uses(service[\"web \\\"shop\\\"\"]) }\nrun { store(service[0]) }", renamed("web \"shop\""))
         assertNull(references.rename(text.indexOf("uses"), "x"))
+        assertNull(references.rename(text.indexOf("service[0]") + 1, "x"))
     }
 
     @Test
@@ -278,13 +286,13 @@ class ReferencesTest {
         assertEquals(listOf("GET", "POST"), at("route(\"|\")"))
         assertEquals(listOf("GET", "POST"), at("route(\"P|"))
         assertEquals(listOf("true", "false", "handler = ", "retries = "), at("route(\"GET\", \"/\", |)"))
-        assertEquals(listOf("create"), at("route(\"GET\", \"/\", handler = |)"))
-        assertEquals(listOf("create"), at("route(\"GET\", \"/\", handler = cr|)"))
+        assertEquals(listOf("handler[\"create\"]"), at("route(\"GET\", \"/\", handler = |)"))
+        assertEquals(listOf("handler[\"create\"]"), at("route(\"GET\", \"/\", handler = ha|)"))
         assertEquals(listOf("0", "1", "3"), at("route(\"GET\", \"/\", retries = |)"))
-        assertEquals(listOf("orders", "`web shop`"), at("uses(|)"))
-        assertEquals(listOf("orders", "main", "`web shop`", "stock"), at("store(|)"))
-        assertEquals(listOf("main"), at("store(orders.|)"))
-        assertEquals(listOf("main"), at("store(orders.ma|)"))
+        assertEquals(listOf("service[\"orders\"]", "service[\"web shop\"]"), at("uses(|)"))
+        assertEquals(listOf("service[\"orders\"]", "database[\"main\"]", "service[\"web shop\"]", "database[\"stock\"]"), at("store(|)"))
+        assertEquals(listOf("database[\"main\"]"), at("store(service[\"orders\"].|)"))
+        assertEquals(listOf("database[\"main\"]"), at("store(service[\"orders\"].da|)"))
         assertEquals(listOf("step"), at("item(stages.|)"))
         assertEquals(listOf("step"), at("item(|)"))
         assertEquals(emptyList(), at("uses(\"|\")"))

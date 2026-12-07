@@ -37,11 +37,11 @@ another statement of the script.
 ```dsl title="shop.dsl"
 service("payments") {
     database("ledger")
-    route("POST", "/payments", auth = true, stores = ledger)
+    route("POST", "/payments", auth = true, stores = database["ledger"])
 }
 
 service("orders") {
-    uses(payments)
+    uses(service["payments"])
     route("GET", "/orders")
 }
 ```
@@ -81,12 +81,13 @@ route(path = "/orders", method = "GET")
 | `name` | `"orders"` | A string that names the statement, so that another statement can [refer](#references) to it. Only the first argument of a keyword can be the name. |
 | `any` | anything | The argument is not checked. |
 
-**A value between quotes is always a string. A name without quotes is always a reference.** So `uses("payments")`
-is never a reference, and `service(orders)` never names a service:
+**A value between quotes is always a string. A reference is written without quotes, with the keyword of what it
+refers to.** So `uses("payments")` is never a reference, and `service(orders)` never names a service:
 
 ```dsl
 service(orders) { }           // Expected a string: write "orders"
-uses("payments")              // Expected a reference to a service, written without quotes
+uses("payments")              // Expected a reference to a service: write service["payments"]
+uses(payments)                // Expected a reference to a service: write service["payments"]
 replicas("3")                 // Expected a number
 ```
 
@@ -118,18 +119,25 @@ An enum that more keywords use gets a name in `types`, at the top of the schema.
 ## References
 
 A statement can be referred to when its keyword has an argument of the type `name`: `service("orders")` declares the
-service `orders`. An argument with a `ref` refers to such a statement, by its name without quotes:
+service `orders`. An argument with a `ref` refers to a statement, and always says of which keyword it is:
 
 ```dsl
 service("orders") { }
 service("billing") {
-    uses(orders)              // the service "orders"
-    uses(ordres)              // Unknown service 'ordres'. Declared: orders, billing
+    uses(service["orders"])   // the service "orders"
+    uses(service["ordres"])   // Unknown service 'ordres'. Declared: orders, billing
 }
 ```
 
-A reference has to exist, and it has to be a statement of a keyword the `ref` names. A name that is not a name of
-the language, such as `web shop`, is written between backticks: `` uses(`web shop`) ``.
+A step of a reference is the keyword of a statement, and which one it is:
+
+| | |
+|---|---|
+| `service["orders"]` | The `service` with the name `orders`. |
+| `route[0]` | The first `route`, counted from 0: for statements without a name. |
+| `settings` | The one `settings` there is. |
+
+A reference has to exist, and it has to be a statement of a keyword the `ref` names.
 
 A name is of one statement of its keyword: two services cannot both be `orders`, wherever in the script they
 stand. That is `'orders' is already declared as a service`. A service and a database can have the same name.
@@ -145,21 +153,20 @@ service("orders") {
 }
 service("billing") {
     settings { timeout(10) }
-    route("POST", "/invoices", stores = orders.main)
-    alert(after = billing.settings.timeout)
+    route("POST", "/invoices", stores = service["orders"].database["main"])
+    alert(after = service["billing"].settings.timeout)
 }
 ```
 
-- A step is the name of a statement, or its keyword when the block has one statement of that keyword:
-  `billing.settings.timeout` is the `timeout` in the `settings` of the service `billing`.
-- The first step is looked for in the whole script, so a name needs no path: `stores = main`.
+- The first step is looked for in the whole script. A name is of one statement of its keyword, so `database["main"]`
+  is enough: the path to it is not needed.
 - A reference that can mean more than one statement is an error. Of several, the one that starts at the top of the
   script goes first.
 
 ```dsl
-alert(after = timeout)                        // 'timeout' is ambiguous: 2 statements are a 'timeout'
-route("POST", "/a", stores = orders.cache)    // 'orders' has no 'cache'. It has: main, settings
-route("POST", "/a", stores = orders)          // Expected a reference to a database, but 'orders' is a service
+alert(after = timeout)                                        // 'timeout' is ambiguous: 2 statements are a 'timeout'
+route("POST", "/a", stores = service["orders"].database["cache"])   // Unknown database 'cache'. Declared: main
+route("POST", "/a", stores = service["orders"])               // Expected a reference to a database, but 'service["orders"]' is a service
 ```
 
 ### By its place
@@ -193,7 +200,7 @@ The language server knows what every reference points at, so an editor can go by
 
 | | |
 |---|---|
-| Completion | Between the parentheses, what the argument takes: the values of an enum, `true` and `false`, the statements a reference may point at, and the names of the arguments that are not given yet. After the dot of a path, what the block of the step before it has, and after the `[` of an index, which statements there are. The list opens by itself after `(`, `,`, `.`, `[` and `"`. |
+| Completion | Between the parentheses, what the argument takes: the values of an enum, `true` and `false`, the statements a reference may point at, each written with its keyword, and the names of the arguments that are not given yet. After the dot of a path, what the block of the step before it has, and after a `[`, the names and the places of the statements of that keyword. The list opens by itself after `(`, `,`, `.`, `[` and `"`. |
 | Go to definition | From a reference, or a step of a path, to its statement. On the statement itself, to where it is referred to. |
 | Find references | Every reference to a statement. |
 | Rename | Changes the name of a statement and every reference to it by that name. |

@@ -29,6 +29,7 @@ replicas(3)                                 // a number
 level(STRICT)                               // a name
 level(Level.STRICT)                         // a dotted name
 item(services.route[0])                     // a name with an index
+uses(service["orders"])                     // a name with a name between brackets
 retry(backoff(seconds = 1.5), times = 3)    // another call
 ```
 
@@ -40,7 +41,7 @@ retry(backoff(seconds = 1.5), times = 3)    // another call
 | Null | `null` |
 | Name | `STRICT` |
 | Dotted name | `Level.STRICT` |
-| Name with an index | `route[0]`: a name, and a whole number between brackets |
+| Name with brackets | `route[0]` or `service["orders"]`: a name, and a whole number or a string between brackets |
 | Call | `backoff(seconds = 1.5)` |
 
 ## Blocks and statements

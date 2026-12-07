@@ -3,7 +3,7 @@ package community.flock.dsl.language.syntax
 /**
  * Parses a script of a DSL in the syntax of Kotlin: calls with arguments and trailing blocks, which is what the
  * parser understands: `name(arguments) { statements }`, string, number and name expressions, `a.b`
- * selections, and a name with an index, `a[0]`. A statement that is only a name, such as `strict`, is a call without arguments. It is made for an editor, so it never gives up: it reports what is wrong as a
+ * selections, and a name with an index or a name between brackets, `a[0]` and `a["b"]`. A statement that is only a name, such as `strict`, is a call without arguments. It is made for an editor, so it never gives up: it reports what is wrong as a
  * [SyntaxError], skips what it cannot read, and still returns everything that it could.
  */
 class Parser(private val text: String) {
@@ -109,13 +109,21 @@ class Parser(private val text: String) {
         return Call(callee, arguments, lambda, callee.range.cover(end))
     }
 
-    /** The `[0]` after a name: which of several it is. */
+    /** The `[0]` or `["main"]` after a name: which of several it is, by its place or by its name. */
     private fun index(): Index {
         val open = advance()
+        if (at(TokenKind.String) && !current.lineBreakBefore) {
+            val token = advance()
+            if (!token.terminated) error(token.range, "Missing '\"' to end the string")
+            val closed = token.terminated && at(TokenKind.RightBracket) && !current.lineBreakBefore
+            val end = if (closed) advance().range else token.range
+            if (!closed && token.terminated) error(token.range, "Missing ']' after the name")
+            return Index(null, token.range, open.range.cover(end), closed, StringLiteral(token))
+        }
         val number = if (at(TokenKind.Number) && !current.lineBreakBefore) advance() else null
         val value = number?.text?.takeIf { text -> text.all { it in '0'..'9' } }?.toIntOrNull()
         when {
-            number == null -> error(open.range, "Expected a number after '['")
+            number == null -> error(open.range, "Expected a name between quotes or a number after '['")
             value == null -> error(number.range, "Expected a whole number between '[' and ']'")
         }
         val end = number?.range ?: open.range

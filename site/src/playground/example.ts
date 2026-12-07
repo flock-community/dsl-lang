@@ -66,22 +66,23 @@ export const schema = `{
 `;
 
 export const script = `// The services of a shop. The arguments are checked: a value
-// between quotes is a string, a name without quotes refers to a
-// statement. Ctrl-click payments in uses(payments) to go to it,
-// or press Ctrl+Space between parentheses to see what fits there.
+// between quotes is a string, and service["payments"] refers to
+// the statement of that keyword with that name. Ctrl-click it to
+// go there, or press Ctrl+Space between parentheses to see what
+// fits there.
 service("payments") {
     database("ledger", engine = "postgres")
 
     routes {
         /* Paying needs a login */
-        route("POST", "/payments", auth = true, stores = ledger)
+        route("POST", "/payments", auth = true, stores = database["ledger"])
     }
 }
 
 service("orders") {
     replicas(3)
     strict
-    uses(payments)
+    uses(service["payments"])
     env("REGION", "eu-west-1")
     env("TIMEOUT", 2.5)
     database("main")
@@ -91,7 +92,7 @@ service("orders") {
             cache(60)
         }
         route("GET", "/orders/{id}")
-        route("POST", "/orders", auth = true, stores = orders.main)
+        route("POST", "/orders", auth = true, stores = service["orders"].database["main"])
     }
 }
 `;
