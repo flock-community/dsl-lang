@@ -2,6 +2,7 @@ package community.flock.dsl.language
 
 import community.flock.dsl.language.analysis.DslDocument
 import community.flock.dsl.language.schema.Keyword
+import community.flock.dsl.language.schema.Parameter
 import community.flock.dsl.language.schema.Schema
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -10,15 +11,15 @@ class CompletionTest {
     private val services = Schema(
         root = listOf("service"),
         keywords = listOf(
-            Keyword("service", block = listOf("replicas", "uses", "strict", "routes", "free", "group", "each"), arguments = listOf("string")),
-            Keyword("replicas", arguments = listOf("number")),
-            Keyword("uses", arguments = listOf("string")),
+            Keyword("service", block = listOf("replicas", "uses", "strict", "routes", "free", "group", "each"), arguments = listOf(Parameter("name", "string"))),
+            Keyword("replicas", arguments = listOf(Parameter("count", "number"))),
+            Keyword("uses", arguments = listOf(Parameter("name", "string"))),
             Keyword("strict", arguments = emptyList()),
             Keyword("routes", block = listOf("post"), arguments = emptyList()),
-            Keyword("post", arguments = listOf("string", "boolean", "any")),
+            Keyword("post", arguments = listOf(Parameter("name", "string"), Parameter("flag", "boolean"), Parameter("value", "any"))),
             Keyword("free"),
             Keyword("group", block = emptyList()),
-            Keyword("each", block = emptyList(), arguments = listOf("string")),
+            Keyword("each", block = emptyList(), arguments = listOf(Parameter("name", "string"))),
         ),
     )
 

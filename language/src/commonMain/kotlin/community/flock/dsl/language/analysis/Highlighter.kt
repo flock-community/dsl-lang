@@ -22,6 +22,7 @@ enum class HighlightType {
     Parameter,
     Variable,
     Property,
+    EnumMember,
 }
 
 data class Highlight(val range: TextRange, val type: HighlightType)
@@ -36,9 +37,12 @@ data class Highlight(val range: TextRange, val type: HighlightType)
  * - in a string that holds a dotted name, such as "org.slf4j.Logger", each part is a namespace, or a class when it
  *   starts with a capital; the quotes stay a string
  *
+ * With the [References] of a schema, a value of an enum is an enum member, whatever it is written as.
+ *
  * The highlights are sorted and do not overlap. A highlight may span lines (a block comment or a raw string).
  */
-class Highlighter(private val script: Script) {
+class Highlighter(private val script: Script, references: References? = null) {
+    private val enumValues: Set<TextRange> = references?.enumValues.orEmpty().toSet()
     private val highlights = mutableListOf<Highlight>()
 
     fun highlight(): List<Highlight> {
@@ -52,6 +56,7 @@ class Highlighter(private val script: Script) {
     }
 
     private fun expression(expression: Expression) {
+        if (expression.range in enumValues) return add(expression.range, HighlightType.EnumMember)
         when (expression) {
             is Call -> call(expression)
             is Block -> expression.statements.forEach { expression(it) }

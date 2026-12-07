@@ -7,6 +7,7 @@ import {
   EditorView,
   highlightActiveLine,
   highlightActiveLineGutter,
+  hoverTooltip,
   keymap,
   lineNumbers,
   type DecorationSet,
@@ -40,7 +41,9 @@ import {
   type CompletionItem,
   type Diagnostic as LspDiagnostic,
   type FoldingRange,
+  type Hover,
   type InitializeResult,
+  type Location,
   type Position,
   type PublishDiagnosticsParams,
   type SemanticTokens,
@@ -185,11 +188,19 @@ function template(lspSnippet: string): string {
   });
 }
 
-/** The keywords that fit at the cursor: what the language server answers to textDocument/completion. */
+/** What a completion is shown as, by its kind in the protocol. */
+const completionTypes: Record<number, string> = { 3: "function", 5: "property", 12: "constant", 14: "keyword", 18: "variable", 20: "enum" };
+
+/**
+ * What fits at the cursor: what the language server answers to textDocument/completion. In a block that is the
+ * keywords, and between parentheses what the argument takes: the values of an enum, the statements to refer to.
+ */
 function completion(client: LanguageClient) {
   return async (context: CompletionContext): Promise<CompletionResult | null> => {
     const word = context.matchBefore(/[A-Za-z_][\w$]*/);
-    if (!word && !context.explicit) return null;
+    // In an argument the list opens by itself, after what starts one
+    const starts = context.matchBefore(/[(,."=]\s*/);
+    if (!word && !starts && !context.explicit) return null;
     // What was just typed is sent to the server first
     await Promise.resolve();
     const items = await client.request<CompletionItem[] | null>("textDocument/completion", {
@@ -197,22 +208,82 @@ function completion(client: LanguageClient) {
       position: position(context.state.doc, context.pos),
     });
     if (context.aborted || !items || items.length === 0) return null;
+    // What fits in an argument says itself what it replaces: the text between quotes is not a word
+    const replaced = items[0].textEdit?.range;
     return {
-      from: word ? word.from : context.pos,
-      validFor: /^[\w$]*$/,
+      from: replaced ? offset(context.state.doc, replaced.start) : word ? word.from : context.pos,
+      to: replaced ? offset(context.state.doc, replaced.end) : undefined,
+      validFor: replaced ? undefined : /^[\w$]*$/,
       options: items.map(
         (item, index): Completion => ({
           label: item.label,
-          type: item.kind === 14 ? "keyword" : "function",
+          type: completionTypes[item.kind] ?? "function",
           detail: item.detail,
           info: item.documentation,
           // The order of the server: the required ones first
           boost: Math.max(-99, -index),
-          apply: item.insertTextFormat === 2 ? snippet(template(item.insertText!)) : (item.insertText ?? item.label),
+          apply: item.textEdit
+            ? item.textEdit.newText
+            : item.insertTextFormat === 2
+              ? snippet(template(item.insertText!))
+              : (item.insertText ?? item.label),
         }),
       ),
     };
   };
+}
+
+/** Ctrl or Cmd and a click on a reference goes to its statement: what the server answers to textDocument/definition. */
+function goToDefinition(client: LanguageClient): Extension {
+  return EditorView.domEventHandlers({
+    mousedown(event, view) {
+      if (!(event.ctrlKey || event.metaKey) || event.button !== 0) return false;
+      const at = view.posAtCoords({ x: event.clientX, y: event.clientY });
+      if (at === null) return false;
+      client
+        .request<Location[] | null>("textDocument/definition", { textDocument: { uri: SCRIPT }, position: position(view.state.doc, at) })
+        .then((locations) => {
+          const range = locations?.[0]?.range;
+          if (!range) return;
+          const anchor = offset(view.state.doc, range.start);
+          view.dispatch({
+            selection: { anchor, head: offset(view.state.doc, range.end) },
+            effects: EditorView.scrollIntoView(anchor, { y: "center" }),
+          });
+          view.focus();
+        });
+      return true;
+    },
+  });
+}
+
+/** With the mouse over a reference, what it points at: what the server answers to textDocument/hover. */
+function hover(client: LanguageClient): Extension {
+  return hoverTooltip(async (view, at) => {
+    const result = await client.request<Hover | null>("textDocument/hover", {
+      textDocument: { uri: SCRIPT },
+      position: position(view.state.doc, at),
+    });
+    if (!result) return null;
+    return {
+      pos: offset(view.state.doc, result.range.start),
+      end: offset(view.state.doc, result.range.end),
+      create() {
+        const dom = document.createElement("div");
+        dom.className = "dsl-hover";
+        // The little Markdown the server writes: paragraphs, **bold** and `code`
+        for (const paragraph of result.contents.value.split("\n\n")) {
+          const line = dom.appendChild(document.createElement("div"));
+          for (const part of paragraph.split(/(\*\*[^*]+\*\*|`[^`]+`)/)) {
+            if (part.startsWith("**")) line.appendChild(document.createElement("strong")).textContent = part.slice(2, -2);
+            else if (part.startsWith("`")) line.appendChild(document.createElement("code")).textContent = part.slice(1, -1);
+            else if (part) line.appendChild(document.createTextNode(part));
+          }
+        }
+        return { dom };
+      },
+    };
+  });
 }
 
 function editor(parent: HTMLElement, text: string, extensions: Extension[]): EditorView {
@@ -321,6 +392,8 @@ export default function Playground(): ReactNode {
       tokens,
       folding,
       folds,
+      goToDefinition(client),
+      hover(client),
       indentation,
       indentUnit.of("    "),
       mode.of(EditorView.darkTheme.of(dark)),

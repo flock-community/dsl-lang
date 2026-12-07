@@ -57,9 +57,13 @@ my-project/
   "keywords": {
     "byterails": { "block": ["kotlin", "pkg"] },
     "kotlin": { "description": "Allows what compiled Kotlin uses everywhere.", "arguments": [] },
-    "pkg": { "description": "A package, and what it may use.", "arguments": ["string"], "block": ["flat", "allow"] },
+    "pkg": {
+      "description": "A package, and what it may use.",
+      "arguments": [{ "name": "name", "type": "string" }],
+      "block": ["flat", "allow"]
+    },
     "flat": { "arguments": [] },
-    "allow": { "arguments": ["string"] }
+    "allow": { "arguments": [{ "name": "name", "type": "string" }] }
   }
 }
 ```
@@ -79,7 +83,9 @@ byterails {
 
 Ask for completion in a block, and the editor offers the keywords that fit there, each with its description.
 Choose `pkg` and it writes `pkg("") { }` with the cursor between the quotes, because the schema says in
-`arguments` that `pkg` takes a string.
+`arguments` that `pkg` takes a string. The arguments are checked too: `pkg(1)` is an error. A schema can also say
+that an argument is one of a list of values, or that it refers to another statement of the script:
+[Arguments and references](schemas/arguments.md).
 
 ## 4. Read the script in your tool
 

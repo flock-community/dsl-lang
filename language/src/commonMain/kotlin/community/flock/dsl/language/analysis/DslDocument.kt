@@ -12,8 +12,11 @@ import community.flock.dsl.language.syntax.Script
 class DslDocument(val text: String, val schema: Schema? = null) {
     val lines: LineIndex by lazy { LineIndex(text) }
     val script: Script by lazy { Parser(text).parse() }
-    val highlights: List<Highlight> by lazy { Highlighter(script).highlight() }
-    val problems: List<Problem> by lazy { Checker(script, schema).check() }
+
+    /** What the arguments mean by the schema: what can be referred to, and what each reference points at. */
+    val references: References? by lazy { schema?.let { References(script, it) } }
+    val highlights: List<Highlight> by lazy { Highlighter(script, references).highlight() }
+    val problems: List<Problem> by lazy { Checker(script, schema, references).check() }
     val outline: List<OutlineSymbol> by lazy { Outline(script).symbols() }
     val folding: List<FoldingRegion> by lazy { Folding(script, lines).regions() }
 
@@ -21,5 +24,11 @@ class DslDocument(val text: String, val schema: Schema? = null) {
     fun completions(offset: Int): List<Suggestion> = schema?.let { Completion(script, it).at(offset) }.orEmpty()
 
     /** The same keywords, each with what to write for it: its parentheses and its block with it. */
+    /** What fits in the argument at [offset]: the values of an enum, the statements to refer to, the names of arguments. */
+    fun values(offset: Int): List<ValueProposal> {
+        val schema = schema ?: return emptyList()
+        return ArgumentCompletion(script, schema, references ?: return emptyList()).at(offset)
+    }
+
     fun proposals(offset: Int): List<Proposal> = schema?.let { Completion(script, it).proposals(offset) }.orEmpty()
 }

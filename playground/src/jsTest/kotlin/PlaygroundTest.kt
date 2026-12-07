@@ -7,8 +7,9 @@ class PlaygroundTest {
         {
           "root": ["service"],
           "keywords": {
-            "service": { "arguments": ["string"], "block": ["replicas", "routes"], "required": ["routes"] },
-            "replicas": { "arguments": ["number"] },
+            "service": { "arguments": [{ "name": "name", "type": "name" }], "block": ["replicas", "routes", "uses"], "required": ["routes"] },
+            "uses": { "arguments": [{ "name": "service", "ref": "service" }] },
+            "replicas": { "arguments": [{ "name": "count", "type": "number" }] },
             "routes": { "block": [] }
           }
         }
@@ -68,7 +69,20 @@ class PlaygroundTest {
                 """"params":{"textDocument":{"uri":"file:///shop/shop.dsl"},"position":{"line":1,"character":4}}}""",
         )
         val items = sent.last().result.unsafeCast<Array<dynamic>>()
-        assertEquals(listOf("replicas", "routes"), items.map { it.label.unsafeCast<String>() })
+        assertEquals(listOf("replicas", "routes", "uses"), items.map { it.label.unsafeCast<String>() })
         assertTrue(items[1].detail == "required")
+    }
+
+    @Test
+    fun aReferenceIsCheckedAndGoesToItsStatement() {
+        open("service(\"orders\") { routes { } }\nservice(\"billing\") {\n    routes { }\n    uses(orders)\n    uses(ordres)\n}\n")
+        assertEquals(listOf("Unknown service 'ordres'. Declared: orders, billing"), diagnostics().map { it.message.unsafeCast<String>() })
+        receive(
+            """{"jsonrpc":"2.0","id":2,"method":"textDocument/definition",""" +
+                """"params":{"textDocument":{"uri":"file:///shop/shop.dsl"},"position":{"line":3,"character":11}}}""",
+        )
+        val start = sent.last().result.unsafeCast<Array<dynamic>>().single().range.start
+        assertEquals(0, start.line.unsafeCast<Int>())
+        assertEquals(9, start.character.unsafeCast<Int>())
     }
 }

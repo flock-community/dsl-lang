@@ -197,8 +197,19 @@
   color: var(--pg-namespace);
 }
 
-.root :global(.dsl-class) {
+.root :global(.dsl-class),
+.root :global(.dsl-enumMember) {
   color: var(--pg-class);
+}
+
+/* What a reference points at, when the mouse is over it */
+.root :global(.dsl-hover) {
+  padding: 0.3rem 0.6rem;
+  line-height: 1.5;
+}
+
+.root :global(.dsl-hover code) {
+  font-family: var(--ifm-font-family-monospace);
 }
 
 .root :global(.dsl-parameter),

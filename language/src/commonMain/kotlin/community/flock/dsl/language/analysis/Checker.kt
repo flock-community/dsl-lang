@@ -24,16 +24,20 @@ data class Problem(
  * the statements the schema does not allow. A statement is a call at the top of the file or in a block: it has to
  * be a keyword of the schema, in a place where the schema allows it, with the keywords it requires in its block and no more than one
  * of those it takes once.
- * Arguments are free, so they are not checked.
+ * The arguments of a keyword are checked against what the schema says it takes: see [References]. Those of a
+ * keyword of which the schema does not say are free.
  * Without a schema it checks the syntax only: which functions there are is up to each DSL.
  */
-class Checker(private val script: Script, private val schema: Schema? = null) {
+class Checker(private val script: Script, private val schema: Schema? = null, private val references: References? = null) {
     private val problems = mutableListOf<Problem>()
 
     fun check(): List<Problem> {
         problems.clear()
         script.errors.mapTo(problems) { Problem(it.range, Severity.Error, it.message, SYNTAX) }
-        if (schema != null) check(script.statements, schema.root, parent = null, schema)
+        if (schema != null) {
+            check(script.statements, schema.root, parent = null, schema)
+            problems += (references ?: References(script, schema)).problems
+        }
         return problems.sortedBy { it.range.start }
     }
 

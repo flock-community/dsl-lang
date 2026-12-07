@@ -141,7 +141,7 @@ class SchemaTest {
     @Test
     fun completion_writes_the_parentheses_and_the_block_for_a_client_with_snippets() {
         files["/project/.dsl/byterails.json"] =
-            """{"root":["rules"],"keywords":{"rules":{"block":["pkg","flat"]},"pkg":{"arguments":["string"],"block":[]},"flat":{"arguments":[]}}}"""
+            """{"root":["rules"],"keywords":{"rules":{"block":["pkg","flat"]},"pkg":{"arguments":[{"name":"name","type":"string"}],"block":[]},"flat":{"arguments":[]}}}"""
         initialize("""{"textDocument":{"completion":{"completionItem":{"snippetSupport":true}}}}""")
         open("rules {\n    \n    pk(\"api\") {  }\n}")
         val (pkg, flat) = complete(1, 4)
@@ -158,7 +158,7 @@ class SchemaTest {
 
     @Test
     fun completion_writes_the_name_alone_for_a_client_without_snippets() {
-        files["/project/.dsl/byterails.json"] = """{"root":["rules"],"keywords":{"rules":{"arguments":["string"],"block":[]}}}"""
+        files["/project/.dsl/byterails.json"] = """{"root":["rules"],"keywords":{"rules":{"arguments":[{"name":"name","type":"string"}],"block":[]}}}"""
         initialize()
         open("")
         val rules = complete(0, 0).single()
@@ -218,9 +218,9 @@ class SchemaTest {
             notify("textDocument/didSave", """{"textDocument":{"uri":"$uri"}}""").single().diagnostics,
         )
 
-        files["/project/.dsl/byterails.json"] = """{"root":["rules"],"keywords":{"rules":{"arguments":["text"]}}}"""
+        files["/project/.dsl/byterails.json"] = """{"root":["rules"],"keywords":{"rules":{"arguments":[{"name":"name","type":"text"}]}}}"""
         assertEquals(
-            listOf("0:0 schema: The schema /project/.dsl/byterails.json is not used: the arguments of 'rules' name 'text', which is not one of string, number, boolean, any"),
+            listOf("0:0 schema: The schema /project/.dsl/byterails.json is not used: the arguments of 'rules' name 'text', which is not one of string, number, boolean, any, name"),
             notify("textDocument/didSave", """{"textDocument":{"uri":"$uri"}}""").single().diagnostics,
         )
 

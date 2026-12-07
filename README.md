@@ -19,7 +19,9 @@ server is written in Kotlin Multiplatform, and gives an editor:
 - **Syntax errors**, such as a missing `)`, `}` or `"`.
 - **Checks against a schema** of the DSL, when the project has one: a keyword the schema does not have, or one in a
   block where it does not belong, is an error. See [Schemas](#schemas).
-- **Completion** of the keywords that fit at the cursor, from the same schema.
+- **Completion** of the keywords that fit at the cursor, and of what fits in an argument, from the same schema.
+- **References** from one statement to another: go to definition, find references, rename and hover. See
+  [Arguments and references](#arguments-and-references).
 - **An outline** of the calls and their blocks, also used for breadcrumbs. A call with one string argument, such as
   `pkg("api") { }`, is shown by that string.
 - **Folding** of blocks, argument lists and comments.
@@ -74,13 +76,18 @@ my-project/
     "kotlin": { "description": "Allows what compiled Kotlin uses everywhere.", "arguments": [] },
     "pkg": {
       "description": "A package, and what it may use.",
-      "arguments": ["string"],
+      "arguments": [{ "name": "name", "type": "string" }],
       "block": ["flat", "allow"],
       "required": ["allow"],
       "single": ["flat"]
     },
     "flat": { "arguments": [] },
-    "allow": { "arguments": ["string"] }
+    "allow": {
+      "arguments": [
+        { "name": "name", "type": "string" },
+        { "name": "transitive", "type": "boolean", "optional": true }
+      ]
+    }
   }
 }
 ```
@@ -90,8 +97,9 @@ my-project/
   - `block`: the keywords that may stand in its block. A keyword without `block` takes no block.
   - `required`: the keywords of `block` that have to stand in its block, at least once.
   - `single`: the keywords of `block` that may stand in its block at most once.
-  - `arguments`: of what kind each of its arguments is: `string`, `number`, `boolean` or `any`. `[]` when it
-    takes none. Used when the keyword is completed; a script is not checked against it.
+  - `arguments`: what it takes between its parentheses: for each argument its `name` and its `type`, `enum` or
+    `ref`. `[]` when it takes none. A script is checked against it: see
+    [Arguments and references](#arguments-and-references).
   - `description`: shown with the keyword when it is completed.
 
 A script with a schema is a whitelist. Every statement, which is a call at the top of the script or in a block, has
@@ -113,7 +121,8 @@ byterails {
 }
 ```
 
-What a keyword takes between its parentheses is free: any number of arguments, of any kind, named or not. A
+The arguments of a keyword are checked against its `arguments`: see
+[Arguments and references](#arguments-and-references). Only a keyword without `arguments` takes anything. A
 keyword means the same wherever it stands. How often it may be used is free, unless the keyword of the block says
 otherwise:
 
@@ -131,19 +140,83 @@ Completion offers the keywords that fit where the cursor is: those of `root` at 
 
 | The keyword | `arguments` | What is written |
 |---|---|---|
-| Takes a string | `["string"]` | `allow("")`, with the cursor between the quotes |
-| Takes something else | `["number"]`, or no `arguments` | `replicas()`, with the cursor between the parentheses |
+| Takes a string | one of the type `string` or `name` | `allow("")`, with the cursor between the quotes |
+| Takes something else | a `number`, a `ref`, or no `arguments` | `replicas()`, with the cursor between the parentheses |
 | Takes nothing | `[]` | `flat()` |
 | Has a block | no `arguments`, or `[]` | `byterails {`, the cursor on a line of its own, and `}` |
-| Has arguments and a block | `["string"]` | `pkg("") {`, a line, and `}`: Tab takes the cursor from the quotes to the block |
+| Has arguments and a block | a `string` | `pkg("") {`, a line, and `}`: Tab takes the cursor from the quotes to the block |
 
-With more arguments, as in `["string", "boolean"]`, there is a place for each, with a comma between them, and Tab
-goes from one to the next; a `boolean` offers `true` and `false`. What the script already has is not written again:
-a name that is changed before its `(` stays a name.
+With more arguments there is a place for each, with a comma between them, and Tab goes from one to the next; a
+`boolean` offers `true` and `false`, and an enum its values. An argument that is `optional` is not written. What the
+script already has is not written again: a name that is changed before its `(` stays a name.
+
+Between the parentheses completion offers what the argument takes: the values of an enum, the statements a
+reference may point at, and the names of the arguments that are not given yet.
 
 This needs an editor that says it has snippets, as VS Code does. In any other, completion writes the name alone.
 
 A keyword that the block requires is shown as `required`, and those come first in the list.
+
+### Arguments and references
+
+`arguments` has an object for each argument a keyword takes, in the order a script gives them. Every argument has a
+`name`, and a `type`, an `enum` or a `ref`:
+
+```json
+{
+  "root": ["service"],
+  "types": { "method": { "enum": ["GET", "POST", "PUT", "DELETE"] } },
+  "keywords": {
+    "service": { "arguments": [{ "name": "name", "type": "name" }], "block": ["database", "uses", "route"] },
+    "database": { "arguments": [{ "name": "name", "type": "name" }] },
+    "uses": { "arguments": [{ "name": "service", "ref": "service" }] },
+    "route": {
+      "arguments": [
+        { "name": "method", "type": "method" },
+        { "name": "path", "type": "string" },
+        { "name": "auth", "type": "boolean", "optional": true },
+        { "name": "stores", "ref": "database", "optional": true }
+      ]
+    }
+  }
+}
+```
+
+- `type`: `string`, `number`, `boolean`, `any`, which is not checked, or `name`: a string that names the statement,
+  so that another can refer to it. It can also be a name from `types`, where the schema names an enum that more
+  keywords use.
+- `enum`: the values that are allowed, each written as what it is: `"GET"` between quotes, `3` as a number.
+- `ref`: the keyword, or a list of keywords, of which a statement is referred to.
+- `optional`: the argument may be left out.
+
+A script gives the arguments in the order of the schema, or by name: `route("GET", "/orders", auth = true)`. **A
+value between quotes is always a string, and a name without quotes is always a reference**:
+
+```
+service("payments") {
+    database("ledger")
+    route("POST", "/payments", auth = true, stores = ledger)
+}
+service("orders") {
+    database("main")
+    uses(payments)                            the service "payments"
+    uses(payment)                             Unknown service 'payment'. Declared: payments, orders
+    uses("payments")                          Expected a reference to a service, written without quotes
+    route("PATCH", "/orders")                 "PATCH" is not allowed. Expected one of "GET", "POST", "PUT", "DELETE"
+    route("GET")                              'route' misses 'path': a string
+    route("GET", "/orders", stores = orders.main)
+}
+```
+
+A reference has to exist. It is a name, or a path with a dot between its steps, where each step goes into the block
+of the one before it: `orders.main` is the database `main` of the service `orders`. A step is the name of a
+statement, or its keyword when the block has one statement of that keyword. The first step is looked for in the
+whole script, so a name the script has once needs no path. A reference that can mean more than one statement is an
+error.
+
+The server knows what every reference points at. An editor completes what fits in an argument, goes from a
+reference to its statement and back, finds the references to a statement, renames a statement with its references,
+and shows what a reference points at when the mouse is over it.
 
 ### A schema that comes with a tool
 

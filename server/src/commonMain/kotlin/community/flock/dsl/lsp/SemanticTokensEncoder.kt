@@ -55,5 +55,6 @@ object SemanticTokensEncoder {
             HighlightType.Parameter -> "parameter"
             HighlightType.Variable -> "variable"
             HighlightType.Property -> "property"
+            HighlightType.EnumMember -> "enumMember"
         }
 }

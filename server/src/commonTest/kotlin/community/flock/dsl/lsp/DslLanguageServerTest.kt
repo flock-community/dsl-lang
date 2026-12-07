@@ -173,7 +173,7 @@ class DslLanguageServerTest {
         assertEquals(-32002, request("textDocument/documentSymbol").errorCode)
         initialize()
         assertEquals(-32600, request("initialize").errorCode)
-        assertEquals(-32601, request("textDocument/hover").errorCode)
+        assertEquals(-32601, request("textDocument/formatting").errorCode)
         assertEquals(-32602, request("textDocument/documentSymbol", """{"textDocument":42}""").errorCode)
         sent.clear()
         server.receive("{not json")

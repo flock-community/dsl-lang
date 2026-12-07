@@ -1,11 +1,11 @@
 {
   "root": ["service"],
   "keywords": {
-    "service": { "description": "A service and what it may use.", "arguments": ["string"], "block": ["replicas", "uses", "routes"] },
-    "replicas": { "description": "How many instances run.", "arguments": ["number"] },
-    "uses": { "description": "A class the service may use.", "arguments": ["string"] },
+    "service": { "description": "A service and what it may use.", "arguments": [{ "name": "name", "type": "string" }], "block": ["replicas", "uses", "routes"] },
+    "replicas": { "description": "How many instances run.", "arguments": [{ "name": "count", "type": "number" }] },
+    "uses": { "description": "A class the service may use.", "arguments": [{ "name": "name", "type": "string" }] },
     "routes": { "description": "The routes of the service.", "arguments": [], "block": ["get", "post"] },
-    "get": { "arguments": ["string"] },
-    "post": { "arguments": ["string"] }
+    "get": { "arguments": [{ "name": "name", "type": "string" }] },
+    "post": { "arguments": [{ "name": "name", "type": "string" }, { "name": "auth", "type": "boolean", "optional": true }] }
   }
 }
